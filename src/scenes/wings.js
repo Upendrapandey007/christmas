@@ -20,7 +20,7 @@ function feather(x, y, ang, len, wid, shade, gold) {
  * beat = flap phase in turns (0 top of the upstroke, .5 bottom of the downstroke); glide 0..1 holds the wing out flat
  */
 export function wing(sx, sy, dir, L, open, beat, glide = 0) {
-  if (open <= 0) return;
+  if (open <= 0) return { tip: [sx, sy] };
   const down = .5 - .5 * Math.cos(beat * TAU);           // 0 up .. 1 down
   const flap = lerp(lerp(-1.05, .45, down), -.18, glide); // shoulder angle (screen: negative = up)
   const bend = lerp(lerp(.95, .12, down), .15, glide);    // wrist folds on the upstroke

@@ -36,7 +36,7 @@ export function flyer(x, y, w, r, beat, wo = 1, dt = 0, rate = 1) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(r); const tl = wing(-sx, sy, -1, L, wo, beat), tr = wing(sx, sy, 1, L, wo, beat); ctx.restore();
   const c = Math.cos(r), s = Math.sin(r); tips = [tl.tip, tr.tip].map(([px, py]) => [x + px * c - py * s, y + px * s + py * c]);
   envelopeBack(x, y, w, r, { open: 0, seal: 1 });
-  if (dt > 0) for (const [px, py] of tips) for (let i = 0; i < 2; i++) if (Math.random() < .7 * rate) spark(px + (Math.random() - .5) * 24 * es, py + (Math.random() - .5) * 24 * es, (Math.random() - .5) * 40, 10 + Math.random() * 40, .9 + Math.random() * .9);
+  if (dt > 0 && wo > 0) for (const [px, py] of tips) for (let i = 0; i < 2; i++) if (Math.random() < .7 * rate) spark(px + (Math.random() - .5) * 24 * es, py + (Math.random() - .5) * 24 * es, (Math.random() - .5) * 40, 10 + Math.random() * 40, .9 + Math.random() * .9);
   return tips;
 }
 
