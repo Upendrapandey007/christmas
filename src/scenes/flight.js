@@ -106,7 +106,7 @@ function windows(L, t, a = 1) { for (const [x, y, s] of L || []) { const f = .75
 
 /** the exterior shot: the envelope bursts out of the gable window and climbs away over the roof */
 function outside(T, τ, dt) {
-  const s = { lit: 1, lights: 1, title: 0, cta: 0, lantern: 0, ctaOut: 1 };
+  const s = { lit: 1, lights: 1, title: 0, cta: 0, lantern: 0, ctaOut: 1, open: 1 };
   const B = { cx: 1800, cy: 1180, vw: stage.portrait ? 1120 : 2500 }, w0 = { cx: WIN.x, cy: WIN.y, vw: stage.portrait ? 520 : 900 };
   cam.base = B; cam.sway = 1; cam.cur = mixView(w0, { cx: 2000, cy: 1000, vw: B.vw * 1.05 }, sio(seg(τ, 0, F.OUT)));
   drawHouse(T, s);

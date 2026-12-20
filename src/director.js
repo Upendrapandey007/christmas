@@ -1,10 +1,10 @@
 // The story's running order: which scene is on screen, its timeline, and the camera.
 import { stage, setCam, cam, mixView, toStage, toScreen, layerAt, vhOf } from './engine/stage.js';
-import { ctx, clamp, seg, sio, eo, eio } from './engine/core.js';
+import { ctx, setCtx, clamp, seg, sio, eo, eio } from './engine/core.js';
 import { layer, dab, R, ramp, kuw, rgba } from './engine/paint.js';
 
 import { drawHouse, drawCTA, WIN, LANTERN } from './scenes/house.js';
-import { drawRoom, TYPE_AT, ROOM_WIN } from './scenes/room.js';
+import { drawRoom, TYPE_AT, ROOM_WIN, CANDLES, TREE, WINDOW_HIT } from './scenes/room.js';
 import { makeTypewriter } from './typewriter3d.js';
 import { letter, drawSheet, inputField, MAX_BODY, MAX_NAME } from './letter.js';
 import { envelopeFront } from './scenes/envelope.js';
@@ -20,12 +20,13 @@ const framings = {
   roomWin: () => (P() ? { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 560 } : { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 40, vw: 900 }),
   room: () => (P() ? { cx: 1200, cy: 900, vw: 1120 } : { cx: 1200, cy: 700, vw: 2500 }),
   desk: () => (P() ? { cx: 1200, cy: 1010, vw: 860 } : { cx: 1200, cy: 960, vw: 1650 }),
-  choose: () => (P() ? { cx: 1200, cy: 1060, vw: 860 } : { cx: 1200, cy: 1120, vw: 1650 }),
+  choose: () => (P() ? { cx: 1200, cy: 1060, vw: 860 } : { cx: 1200, cy: 1190, vw: 1650 }),
   fold: () => (P() ? { cx: 1200, cy: 660, vw: 760 } : { cx: 1200, cy: 650, vw: 1350 }),
   type: () => (stage.kb ? { cx: 1200, cy: 935, vw: 430 } : P() ? { cx: 1200, cy: 990, vw: 540 } : { cx: 1200, cy: 980, vw: 1000 }),
 };
 // intro timeline (seconds after the lantern is tapped)
-const T_FROST = 7.4, T_SWAP = 9.0, T_REST = 13.2, T_DESK = 15.6;
+const T_PUSH = 1.4, T_OPEN = [2.4, 3.8], T_SWAP = 7.0, T_DESK = 11.6;
+const eis = (p) => 1 - Math.cos(p * Math.PI / 2), eos = (p) => Math.sin(p * Math.PI / 2);
 
 let TW = null;
 const ENV = { santa: { x: 1050, y: 1405 }, friend: { x: 1350, y: 1405 }, rest: { x: 1470, y: 1452 } };
@@ -45,16 +46,6 @@ function plaque(T, label, sub, on) { // brass plate in the top-right corner, in 
   for (const [sx, sy] of [[x + 16 * u, y + 16 * u], [x + w - 16 * u, y + 16 * u], [x + 16 * u, y + h - 16 * u], [x + w - 16 * u, y + h - 16 * u]]) { ctx.fillStyle = '#6A4A18'; ctx.beginPath(); ctx.arc(sx, sy, 4 * u, 0, 7); ctx.fill(); }
   text(label, x + w / 2, y + h * .42, 40 * u, { color: '#3A2608' }); text(sub, x + w / 2, y + h * .76, 21 * u, { face: 'fellit', color: 'rgba(58,38,8,.8)' });
   ctx.restore(); return { x, y, w, h };
-}
-function frost(a) { // frost blooming over the whole screen during the pass through the glass
-  if (a <= 0) return; const fw = stage.fw, fh = stage.fh;
-  const L = layer('frost/' + fw + 'x' + fh, [0, 0, fw, fh], () => {
-    for (let i = 0; i < 2600; i++) { const x = R(0, fw), y = R(0, fh), e = Math.min(x, y, fw - x, fh - y) / Math.min(fw, fh); if (R() < e * 1.6) continue; dab(x, y, R(20, 70), ramp(['#9FB2D6', '#C6D4EA', '#E6EEF8', '#FFFFFF'], R(.3, 1)), 'soft', 0, .55); }
-    for (let i = 0; i < 160; i++) { let x = R(0, fw), y = R(0, fh), a0 = R(0, 6.28); for (let k = 0; k < 6; k++) { const l = R(20, 60), x2 = x + Math.cos(a0) * l, y2 = y + Math.sin(a0) * l; line(`M${x},${y} L${x2},${y2}`, rgba('#FFFFFF', .5), 2); for (const s of [-1, 1]) line(`M${(x + x2) / 2},${(y + y2) / 2} l${Math.cos(a0 + s * .8) * l * .4},${Math.sin(a0 + s * .8) * l * .4}`, rgba('#FFFFFF', .4), 1.5); x = x2; y = y2; a0 += R(-.6, .6); } }
-  }, { res: .5, r: 2 });
-  ctx.save(); ctx.setTransform(stage.W / fw, 0, 0, stage.H / fh, 0, 0);
-  ctx.globalAlpha = clamp(a * 1.3); ctx.drawImage(L.c, 0, 0, fw, fh);
-  ctx.globalAlpha = clamp(a * 1.6 - .6); ctx.fillStyle = '#DCE6F4'; ctx.fillRect(0, 0, fw, fh); ctx.restore();
 }
 function typewriter(t) {
   TW ||= makeTypewriter();
@@ -83,6 +74,9 @@ export const director = {
     this.field = inputField((v) => this.typed(v), (e) => this.key(e));
     this.paperBtn = button('Type your letter', 'hit', () => this.field.focus());
     this.sendBtn = button('Send it off', 'hit', () => this.next());
+    this.winBtn = button('Open the window', 'hit', () => this.toggleWindow());
+    this.candleBtn = CANDLES.map((c, i) => button('Blow out the candle', 'hit', () => this.toggleCandle(i)));
+    this.treeBtn = button('Light up the tree', 'hit', () => this.tapTree());
     const vv = window.visualViewport; this.maxH = innerHeight;
     const kb = () => { this.maxH = Math.max(this.maxH, innerHeight); stage.kb = !!vv && matchMedia('(pointer: coarse)').matches && vv.height < this.maxH * .75; };
     vv?.addEventListener('resize', kb); addEventListener('resize', kb);
@@ -118,7 +112,48 @@ export const director = {
     const lt = T - this.t0; this.skipBtn.hidden = !(this.phase === 'intro' && lt > 1 && lt < T_DESK - 1.5);
     for (const kind of ['santa', 'friend']) { const b = this.envBtn[kind]; b.hidden = this.phase !== 'choose'; if (!b.hidden) { const p = toScreen(ENV[kind].x, ENV[kind].y); place(b, p.x, p.y, 280 * p.s, 200 * p.s); } }
     this.paperBtn.hidden = this.phase !== 'type'; if (!this.paperBtn.hidden) { const p = toScreen(TYPE_AT.x, TYPE_AT.y - 150); place(this.paperBtn, p.x, p.y, 560 * p.s, 600 * p.s); }
+    const inRoom = ['choose', 'type'].includes(this.phase) || (this.phase === 'intro' && lt > T_SWAP + 1);
+    const putW = (b, x, y, w, h) => { const p = toScreen(x, y); b.hidden = !inRoom; if (inRoom) place(b, p.x, p.y, w * p.s, h * p.s); };
+    putW(this.winBtn, WINDOW_HIT.x, WINDOW_HIT.y - 60, WINDOW_HIT.w * .9, WINDOW_HIT.h * .7); this.winBtn.setAttribute('aria-label', this.room.openTo ? 'Close the window' : 'Open the window');
+    CANDLES.forEach(([x, y, sc], i) => { putW(this.candleBtn[i], x, y - 20, 110 * sc, 150 * sc); this.candleBtn[i].setAttribute('aria-label', this.room.lit[i] ? 'Blow out the candle' : 'Light the candle'); });
+    putW(this.treeBtn, TREE.x, TREE.y, TREE.w * .8, TREE.h * .8);
     const r = this.plaqueRect; this.sendBtn.hidden = !r; if (r) { const c = stage.cv.getBoundingClientRect(), k = c.width / stage.W; place(this.sendBtn, c.left + (r.x + r.w / 2) * k, c.top + (r.y + r.h / 2) * k, r.w * k, r.h * k); this.sendBtn.setAttribute('aria-label', letter.step === 'to' ? 'Next' : 'Send it off'); }
+  },
+  room: { open: 0, openTo: 0, candles: [1, 1, 1], lit: [1, 1, 1], snuffed: [], mode: 0, burst: undefined },
+  roomState(T) { const r = this.room; r.open += (r.openTo - r.open) * .04; for (let i = 0; i < 3; i++) r.candles[i] += (r.lit[i] - r.candles[i]) * (r.lit[i] ? .08 : .35);
+    return { candles: r.candles, snuffed: r.snuffed, open: r.open, lights: 1, mode: r.mode, burst: r.burst }; },
+  toggleWindow() { this.room.openTo = this.room.openTo ? 0 : 1; this.onRoom?.('window', this.room.openTo); },
+  toggleCandle(i) { const r = this.room; r.lit[i] = r.lit[i] ? 0 : 1; if (!r.lit[i]) r.snuffed[i] = this.now; this.onRoom?.('candle', r.lit[i]); },
+  tapTree() { const r = this.room; r.mode = (r.mode + 1) % 3; r.burst = this.now; this.onRoom?.('tree', r.mode); },
+  roomShot(T, view) { // the room drawn into a spare canvas from a given camera, for the view through the house window
+    const c = (this.shotC ||= document.createElement('canvas')); if (c.width !== stage.W || c.height !== stage.H) { c.width = stage.W; c.height = stage.H; }
+    const g = c.getContext('2d'), keep = { base: cam.base, cur: cam.cur, sway: cam.sway }, old = ctx;
+    setCtx(g); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#2A140C'; g.fillRect(0, 0, c.width, c.height);
+    cam.base = view; cam.cur = view; cam.sway = 0;
+    try { letter.step = 'choose'; letter.n = 0; letter.prompt = PROMPT; updateSheet(T, ''); drawRoom(T, this.roomState(T), () => typewriter(T)); } finally { setCtx(old); Object.assign(cam, keep); }
+    return c;
+  },
+  hints(T, pl) { // game-style nudges: where to tap, where to type
+    const u = Math.min(stage.W, stage.H) / 1080, coarse = matchMedia('(pointer: coarse)').matches;
+    if (this.phase === 'choose' && pl > 1.4) layerAt(1, () => { for (const kind of ['santa', 'friend']) { const e = ENV[kind], a = .5 + .5 * Math.sin(T * 3 + (kind === 'santa' ? 0 : Math.PI)); glow(e.x, e.y, 240, '#FFD890', .28 * a); } });
+    if (this.phase === 'choose' && pl > 1.6) this.banner(T, coarse ? 'Tap an envelope to choose' : 'Click an envelope to choose', eo(seg(pl, 1.6, 2.4)), stage.portrait);
+    if (this.phase !== 'type') { this.hintA = 0; return; }
+    const k = { to: 'toName', body: 'body', from: 'fromName' }[letter.step], empty = k && !letter[k], focused = document.activeElement === this.field;
+    const show = (coarse ? !stage.kb : true) && (empty || !focused) && pl > .8;
+    this.hintA = this.still ? +show : (this.hintA || 0) + ((show ? 1 : 0) - (this.hintA || 0)) * .1; if (this.hintA < .01) return;
+    const p = toStage(TYPE_AT.x, TYPE_AT.y + 60), w = Math.min(600 * p.s, stage.W * .94), h = Math.min(260 * p.s, w * .45), a = this.hintA * (.55 + .45 * Math.sin(T * 3.2));
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.strokeStyle = '#FFE0A0'; ctx.lineWidth = 6 * u; ctx.shadowColor = '#FFB050'; ctx.shadowBlur = 30 * u;
+    ctx.beginPath(); ctx.roundRect(p.x - w / 2, p.y - h / 2, w, h, 40 * p.s); ctx.stroke(); ctx.restore();
+    const msg = !focused && coarse ? 'Tap the typewriter to write' : { to: "Type your friend's name", body: 'Start typing your letter', from: 'Sign your name' }[letter.step];
+    this.banner(T, msg, this.hintA);
+  },
+  banner(T, msg, a, top) { // a painted ribbon of words near the bottom (or top) of the screen
+    if (!msg || a <= 0) return; const u = Math.min(stage.W, stage.H) / 1080, W = stage.W, y = top ? (stage.portrait ? 150 : 90) * u : stage.H - (stage.kb ? 60 : 110) * u;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.font = `${44 * u}px FellIt`; const tw = ctx.measureText(msg).width + 90 * u, h = 76 * u, x = W / 2 - tw / 2;
+    const g = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2); g.addColorStop(0, '#F4E6C4'); g.addColorStop(1, '#DCC69A'); ctx.fillStyle = g; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 16 * u; ctx.shadowOffsetY = 5 * u;
+    ctx.beginPath(); ctx.moveTo(x, y - h / 2); ctx.lineTo(x + tw, y - h / 2); ctx.lineTo(x + tw - 18 * u, y); ctx.lineTo(x + tw, y + h / 2); ctx.lineTo(x, y + h / 2); ctx.lineTo(x + 18 * u, y); ctx.closePath(); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#7A5A30'; ctx.lineWidth = 2.5 * u; ctx.stroke();
+    text(msg, W / 2, y + 2 * u, 44 * u, { face: 'fellit', color: '#4A2E14' }); ctx.restore();
   },
   go(phase, dissolve) { this.phase = phase; this.t0 = this.now; if (dissolve) this.wantSnap = true; },
   dissolve(T) { // fade the last frame of the old shot over the new one
@@ -129,7 +164,8 @@ export const director = {
     updateSheet(this.now, ''); TW.paper(() => {}, TW._r.bottom, 0); clearSparks(); this.go('send'); this.onSend?.();
   },
   seek(phase, t, q) {
-    this.phase = phase; this.t0 = 0; if (!q) return;
+    this.phase = phase; this.t0 = 0; this.still = !!q?.has('still'); if (!q) return;
+    if (q.has('open')) this.room.open = this.room.openTo = +q.get('open'); if (q.has('snuff')) { this.room.lit[1] = this.room.candles[1] = 0; this.room.snuffed[1] = t - +q.get('snuff'); } if (q.has('mode')) { this.room.mode = +q.get('mode'); this.room.burst = t - .5; }
     if (q.has('to')) { letter.to = q.get('to'); letter.toName = q.get('name') || ''; letter.body = q.get('body') || ''; letter.fromName = q.get('from') || ''; letter.step = q.get('step') || 'body'; }
     if (phase === 'flight') { this.t0 = 0; return; }
     if (phase === 'arrive') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); return; }
@@ -141,16 +177,24 @@ export const director = {
     this.now = T; const lt = T - this.t0;
     if (this.phase === 'house' || (this.phase === 'intro' && lt < T_SWAP)) {
       const it = this.phase === 'intro' ? lt : -1;
-      const B = framings.house(); cam.base = B; cam.sway = 1;
-      cam.cur = it < 0 ? B : mixView(B, framings.window(), sio(seg(it, 1.6, T_SWAP + .2)));
+      const B = framings.house(); cam.base = B; cam.sway = it < 0 ? 1 : 1 - seg(it, T_PUSH, T_SWAP);
+      // one unbroken move: zoom straight toward the gable window until its glass fills the screen
+      const vwEnd = Math.min(WIN.w, WIN.h * stage.W / stage.H) * .985, p = it < 0 ? 0 : seg(it, T_PUSH, T_SWAP), vw = B.vw * Math.pow(vwEnd / B.vw, eis(p));
+      const k = (vw - vwEnd) / (B.vw - vwEnd);
+      cam.cur = { cx: WIN.x + (B.cx - WIN.x) * k, cy: WIN.y + (B.cy - WIN.y) * k, vw };
       const hs = {
-        lit: it < 0 ? 0 : seg(it, .5, 1.9) * (it < 1.9 ? (.75 + .25 * Math.sin(it * 40)) : 1),
-        lights: it < 0 ? 0 : seg(it, 1.4, 3.6),
+        lit: it < 0 ? 0 : seg(it, .3, 1.3) * (it < 1.3 ? (.75 + .25 * Math.sin(it * 40)) : 1),
+        lights: it < 0 ? 0 : seg(it, .9, 3),
         title: it < 0 ? eo(seg(T, .2, 2.2)) : 1 - seg(it, .3, 1.5),
         cta: it < 0 ? eo(seg(T, 1.2, 3)) : 1, lantern: it < 0 ? this.hover : 1, ctaOut: it < 0 ? 0 : seg(it, 0, .8),
+        open: it < 0 ? 0 : eio(seg(it, ...T_OPEN)), insideA: it < 0 ? 0 : seg(it, T_OPEN[0] - .4, T_OPEN[1]),
       };
+      if (hs.insideA > 0) { // render the room as it will look once we are inside, and show it through the glass
+        const R0 = framings.room(), W = stage.W, H = stage.H, iw = WIN.w / WIN.h > W / H ? WIN.w : WIN.h * W / H, sEnd = iw / vwEnd;
+        const view = { ...R0, vw: R0.vw * (1 + (sEnd - 1) * Math.pow(p, 3)) }, img = this.roomShot(T, view);
+        hs.inside = (x, y, w, h) => { const cw = w / h > W / H ? w : h * W / H, ch = cw * H / W; ctx.drawImage(img, x + w / 2 - cw / 2, y + h / 2 - ch / 2, cw, ch); };
+      }
       drawHouse(T, hs); drawCTA(T, hs);
-      if (it > 0) frost(seg(it, T_FROST, T_SWAP));
       return { vig: .3, bloom: .4 };
     }
     if (this.phase === 'flight') {
@@ -172,7 +216,7 @@ export const director = {
     if (this.phase === 'intro' && lt >= T_DESK) { this.go('choose'); }
     const it = this.phase === 'intro' ? lt : 99, pl = T - this.t0;
     const R0 = framings.room(); cam.base = R0; cam.sway = .6;
-    if (this.phase === 'intro') { if (it < T_REST) cam.cur = mixView(framings.roomWin(), R0, sio(seg(it, T_SWAP, T_REST))); else cam.cur = mixView(R0, framings.desk(), sio(seg(it, T_REST + .4, T_DESK))); }
+    if (this.phase === 'intro') cam.cur = mixView(R0, framings.desk(), eos(seg(it, T_SWAP, T_DESK)));
     else {
       const goal = this.phase === 'choose' || this.phase === 'pick' ? framings.choose() : this.phase === 'send' ? (pl < .8 ? framings.type() : pl < SEND.FLY[0] + .2 ? framings.fold() : framings.roomWin()) : framings.type();
       this.camNow ||= { ...cam.cur }; this.camNow = mixView(this.camNow, goal, this.phase === 'send' ? .035 : .05); cam.cur = this.camNow;
@@ -181,12 +225,12 @@ export const director = {
     // what the paper says
     if (TW && this.phase !== 'send') {
       if (this.phase === 'choose') { letter.step = 'choose'; letter.n = Math.floor(seg(pl, .3, 1.5) * PROMPT.length); const n0 = this._n || 0; if (letter.n > n0) TW.hit(PROMPT[letter.n - 1], T); this._n = letter.n; }
-      if (this.phase === 'intro' && it > T_REST) { letter.step = 'choose'; letter.n = 0; }
+      if (this.phase === 'intro' && it > T_DESK - 1) { letter.step = 'choose'; letter.n = 0; }
       if (letter.step === 'choose') { letter.prompt = PROMPT; }
       const hint = this.phase === 'type' ? { to: "type your friend's name, then press Enter", body: letter.body ? '' : 'type your letter here…', from: 'sign your name, then press Enter' }[letter.step] : '';
       updateSheet(T, hint);
     }
-    drawRoom(T, { candles: it > 50 ? 1 : seg(it, 10, 11.6), lights: it > 50 ? 1 : seg(it, 10.8, 13) }, () => typewriter(T));
+    drawRoom(T, this.roomState(T), () => typewriter(T));
     // the two envelopes
     if (this.phase === 'choose' || this.phase === 'pick' || this.phase === 'type') layerAt(1, () => {
       const inA = eo(seg(this.phase === 'choose' ? pl : 9, .2, 1.1));
@@ -215,6 +259,7 @@ export const director = {
       const left = letter.step === 'body' ? `${MAX_BODY - letter.body.length} letters left` : letter.step === 'to' ? 'first, their name' : 'then press Enter';
       this.plaqueRect = plaque(T, letter.step === 'from' ? 'Send it off' : letter.step === 'to' ? 'Next' : 'Send it off', left, eo(seg(pl, .3, 1)));
     } else this.plaqueRect = null;
+    this.hints(T, pl);
     return { vig: .26, bloom: .42 };
   },
 };

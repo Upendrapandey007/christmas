@@ -1,8 +1,8 @@
 // Scene 02/03: the writing room. Painted in the coordinates of the original 1080 x 1440 study,
 // shifted by OX so the room can extend left and right for wide screens.
-import { ctx, TAU, clamp, seg, hash } from '../engine/core.js';
+import { ctx, TAU, clamp, seg, hash, eio } from '../engine/core.js';
 import { layer, put, wash, box, sky, puffs, dab, R, ramp, mix, rgba } from '../engine/paint.js';
-import { ink, line, dot, glow, text, flame, snowfall } from '../engine/draw.js';
+import { ink, line, dot, glow, text, flame, smoke, snowfall } from '../engine/draw.js';
 import { layerAt, stage } from '../engine/stage.js';
 
 const W = 1080, H = 1440, PAD = 660; export const OX = 660;
@@ -120,24 +120,88 @@ const roomL = () => layer('room/room', [0, -560, 2400, 2700], () => { ctx.save()
 
 export const TYPE_AT = { x: OX + 540, y: 1180, w: 540 };
 export const ROOM_WIN = { x: OX + WX + WW / 2, y: WY + WH / 2 };
+export const CANDLES = [[OX + 125, 482, 1], [OX + 852, 750, 1], [OX + 990, 870, .9]];
+export const TREE = { x: 2130, y: 900, w: 520, h: 1300 };
+const OPEN = { x0: OX + WX + 44, x1: OX + WX + WW - 44, y0: WY + 44, y1: WY + WH - 44 }, HINGE_MX = OX + MX;
+export const WINDOW_HIT = { x: (OPEN.x0 + OPEN.x1) / 2, y: (OPEN.y0 + OPEN.y1) / 2, w: OPEN.x1 - OPEN.x0, h: OPEN.y1 - OPEN.y0 };
 
-/** state: { candles 0..1 (lit), lights 0..1, snowA } */
+// what is behind the glass when the window swings open: the same night, without frost or mullions
+const outsideL = () => layer('room/outside', [OPEN.x0 - 10, OPEN.y0 - 10, OPEN.x1 - OPEN.x0 + 20, OPEN.y1 - OPEN.y0 + 20], () => {
+  ctx.save(); ctx.translate(OX, 0);
+  sky([[0, '#1C2850'], [.5, '#33487A'], [1, '#7286B4']], WY + WH);
+  for (let i = 0; i < 9; i++) { const x = WX + R(-40, WW + 40); pine(x, WY + 520 + R(-10, 20), R(120, 220), ['#1A2546', '#26365C', '#36507A', '#4E6A92'], 1); }
+  wash(`M${WX},${WY + 560} Q${WX + 200},${WY + 500} ${WX + 380},${WY + 545} T${WX + WW},${WY + 530} V${WY + WH} H${WX}Z`, SNOWP, { box: [WX, WY + 480, WW, 240], size: 40, edge: 0, light: (x, y) => .9 - (y - WY - 520) / 400 });
+  for (let i = 0; i < 200; i++) dot(R(WX, WX + WW), R(WY, WY + WH), R(1.5, 4.5), rgba('#F4F6FA', R(.4, .9)));
+  ctx.restore();
+}, { res: 1, r: 3 });
+
+// one casement sash, hinged on an outer edge, swung inward by angle th (0 shut .. ~1.5 wide open)
+function sash(hx, side, th) {
+  const hw = HINGE_MX - OPEN.x0, c = Math.cos(th), d = (OPEN.y1 - OPEN.y0) * .07 * Math.sin(th), fx = hx + side * hw * c;
+  const P = (u, v) => { const x = hx + (fx - hx) * u, ya = OPEN.y0 - d * u, yb = OPEN.y1 + d * u; return [x, ya + (yb - ya) * v]; };
+  const quad = (u0, v0, u1, v1) => { const p = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; return `M${p[0]}L${p[1]}L${p[2]}L${p[3]}Z`; };
+  const shade = .25 + .5 * c;
+  ink(quad(0, 0, 1, 1), mix('#62231C', '#A64A35', shade), 3, '#2A0A08');
+  for (const [v0, v1] of [[.05, .48], [.52, .95]]) { ink(quad(.12, v0, .88, v1), rgba('#9AB4DC', .14 + .1 * (1 - c)), 2, '#3A1210');
+    const a = P(.2, v0 + .05), b = P(.45, v0 + .05), e = P(.25, v1 - .05); line(`M${a}L${b}L${e}`, rgba('#FFFFFF', .12), 6); }
+}
+function blowingSnow(t, open) { // flakes gusting in through the open window toward us
+  if (open <= 0) return; const cx = ROOM_WIN.x, cy = ROOM_WIN.y;
+  for (let i = 0; i < 70; i++) { const p = (t * .35 + hash(i)) % 1, sx = OPEN.x0 + hash(i, 2) * (OPEN.x1 - OPEN.x0), sy = OPEN.y0 + hash(i, 3) * (OPEN.y1 - OPEN.y0);
+    const x = sx + (sx - cx) * p * 2.2 + Math.sin(t * 2 + i) * 20 * p, y = sy + (sy - cy) * p * 1.6 + p * p * 300; dot(x, y, 3 + p * 12, rgba('#FAFCFF', open * .8 * Math.sin(p * Math.PI))); }
+}
+
+// strings of Christmas lights on the walls: swags under the beam, round the window frame, zigzag down the bookshelf
+const LIGHTS = (() => {
+  const pts = [], add = (x, y, k) => pts.push([x, y, k]);
+  for (const [x0, x1] of [[-20, 860], [1480, 2420]]) { const n = 3, sw = (x1 - x0) / n; for (let i = 0; i < n; i++) for (let j = 0; j < 8; j++) { const u = j / 8; add(x0 + (i + u) * sw, 40 + Math.sin(u * Math.PI) * 80, 0); } }
+  for (let y = 170; y <= WY + WH; y += 46) { add(OX + WX + 20, y, 1); add(OX + WX + WW - 20, y, 1); }
+  for (let x = OX + WX - 10; x <= OX + WX + WW + 10; x += 46) add(x, WY + WH + 26 + Math.sin(x / 40) * 4, 1);
+  const zz = [[90, 150], [450, 420], [90, 750], [450, 1080], [90, 1400]]; for (let i = 0; i < zz.length - 1; i++) for (let j = 0; j < 9; j++) { const u = j / 9; add(zz[i][0] + (zz[i + 1][0] - zz[i][0]) * u, zz[i][1] + (zz[i + 1][1] - zz[i][1]) * u + Math.sin(u * Math.PI) * 26, 2); }
+  return pts;
+})();
+const BULB = ['#FFD27A', '#FF6A5A', '#7FE08A', '#6AA8FF', '#FF9AE0'];
+function lightB(i, t, s) { // brightness of bulb i for the current light show
+  const on = s.lights; if (on <= 0) return 0; const m = s.mode || 0;
+  if (m === 1) return on * (.25 + .75 * Math.max(0, Math.sin(t * 6 - i * .55)));      // chasing
+  if (m === 2) return on * (hash(i, Math.floor(t * 5)) > .55 ? 1 : .2);               // sparkling
+  return on * (.7 + .3 * Math.sin(t * 2 + i * 1.7));                                  // soft twinkle
+}
+function wallLights(t, s) {
+  ctx.save(); ctx.strokeStyle = '#142A18'; ctx.lineWidth = 3; ctx.beginPath(); let prev = null;
+  for (const [x, y, k] of LIGHTS) { if (prev && prev[2] === k && Math.hypot(x - prev[0], y - prev[1]) < 140) ctx.lineTo(x, y); else ctx.moveTo(x, y); prev = [x, y, k]; } ctx.stroke(); ctx.restore();
+  LIGHTS.forEach(([x, y], i) => { const b = lightB(i, t, s), c = s.mode === 2 ? '#FFF0C8' : BULB[i % 5]; dot(x, y + 6, 5.5, mix('#2A2A2A', c, .35 + .65 * b), 7); if (b > 0) { glow(x, y + 8, 40, c, .55 * b); dot(x, y + 6, 3, rgba('#FFFFFF', .8 * b)); } });
+}
+
+/** state: { candles [0..1 x3], snuffed [time x3], open 0..1, lights 0..1, mode 0..2, burst (time of the last tree tap) } */
 export function drawRoom(t, s, drawTypewriter) {
+  const open = s.open || 0, th = eio(open) * 1.35, cand = Array.isArray(s.candles) ? s.candles : [s.candles, s.candles, s.candles].map((c, i) => clamp(c * 3 - i));
   layerAt(1, () => {
     put(roomL());
-    // snow falling outside, only inside the panes
-    ctx.save(); ctx.beginPath(); ctx.rect(OX + WX + 44, WY + 44, WW - 88, WH - 88); ctx.clip(); snowfall(t, [OX + WX, WY, WW, WH], 70, { s: 3.2, v: 40, wind: 12 }); ctx.restore();
+    if (open > 0) { // the window swings open
+      ctx.save(); ctx.beginPath(); ctx.rect(OPEN.x0 - 2, OPEN.y0 - 2, OPEN.x1 - OPEN.x0 + 4, OPEN.y1 - OPEN.y0 + 4); ctx.clip(); put(outsideL());
+      snowfall(t, [OPEN.x0, OPEN.y0, OPEN.x1 - OPEN.x0, OPEN.y1 - OPEN.y0], 70, { s: 3.6, v: 60, wind: -40 }); ctx.restore();
+      sash(OPEN.x0, 1, th); sash(OPEN.x1, -1, th);
+    } else { // snow falling outside, only inside the panes
+      ctx.save(); ctx.beginPath(); ctx.rect(OX + WX + 44, WY + 44, WW - 88, WH - 88); ctx.clip(); snowfall(t, [OX + WX, WY, WW, WH], 70, { s: 3.2, v: 40, wind: 12 }); ctx.restore(); }
+    wallLights(t, s);
   });
   layerAt(1, () => { ctx.save(); ctx.filter = 'blur(16px)'; ctx.fillStyle = 'rgba(25,12,6,.6)'; ctx.beginPath(); ctx.ellipse(TYPE_AT.x, 1352, 300, 34, 0, 0, TAU); ctx.fill(); ctx.restore(); });
   drawTypewriter?.();
   layerAt(1, () => {
-    const c = s.candles, on = (k) => clamp(c * 3 - k);
-    flame(OX + 125, 482, 1, t, on(0)); flame(OX + 852, 750, 1, t, on(1)); flame(OX + 990, 870, .9, t, on(2));
+    // candles lean gently away from the window's draught, and hard when it is open
+    CANDLES.forEach(([x, y, sc], i) => { const dir = Math.sign(x - ROOM_WIN.x), lean = dir * (.1 + .04 * Math.sin(t * .7 + i) + .55 * eio(open) * (.8 + .2 * Math.sin(t * 5 + i)));
+      flame(x, y, sc, t, cand[i], lean); if (s.snuffed?.[i] !== undefined) smoke(x, y - 8, t - s.snuffed[i], sc); });
     for (let i = 0; i <= 34; i++) { const [x, y] = garland(i / 34), b = clamp(s.lights * 40 - i) * (.75 + .25 * Math.sin(t * 2 + i * 1.7)); if (b <= 0) continue; glow(OX + x, y + 10, 34, '#FFD27A', .5 * b); dot(OX + x, y + 10, 4.5, rgba('#FFF2C0', b));
       if (i % 4 === 2) { ctx.save(); ctx.translate(OX + x, y + 30); ink(`M0,-13 L4,-4 L13,-4 L6,2 L9,12 L0,6 L-9,12 L-6,2 L-13,-4 L-4,-4Z`, '#F6D06A', 2, '#8A6A2A'); ctx.restore(); glow(OX + x, y + 30, 50, '#FFD27A', .45 * b); } }
-    // tree lights
-    for (let i = 0; i < 40; i++) { const q = hash(i, 1) * .85 + .1, u = (hash(i, 2) * 2 - 1) * .85, x = 2130 + u * 230 * q, y = 260 + q * 1260 + Math.abs(u) * 30, b = clamp(s.lights * 3 - 1 - q) * (.6 + .4 * Math.sin(t * 2.6 + i * 1.3)); if (b <= 0) continue; glow(x, y, 30, ['#FFD27A', '#FF8A6A', '#FFE9A0'][i % 3], .6 * b); dot(x, y, 4, rgba('#FFF4D0', b)); }
+    // tree lights follow the same light show; a tap sends a shimmer up to the star
+    const burst = s.burst !== undefined ? t - s.burst : 9;
+    for (let i = 0; i < 40; i++) { const q = hash(i, 1) * .85 + .1, u = (hash(i, 2) * 2 - 1) * .85, x = 2130 + u * 230 * q, y = 260 + q * 1260 + Math.abs(u) * 30;
+      const wave = burst < 1.6 ? Math.max(0, 1 - Math.abs((1 - q) - burst / 1.2) * 4) : 0, b = Math.min(1.4, clamp(s.lights * 3 - 1 - q) * lightB(i + 7, t, s) + wave);
+      if (b <= 0) continue; const c = s.mode === 2 ? '#FFF0C8' : ['#FFD27A', '#FF8A6A', '#FFE9A0', '#8AB8FF', '#9FE0A0'][i % 5]; glow(x, y, 30 + wave * 30, c, .6 * b); dot(x, y, 4, rgba('#FFF4D0', Math.min(1, b))); }
+    if (burst < 2.4) glow(2130, 240, 220, '#FFE08A', .7 * Math.sin(Math.min(1, burst / 2.4) * Math.PI));
     // steam from the mug
-    ctx.save(); ctx.globalAlpha = .3 * c; for (let k = 0; k < 3; k++) { const x = OX + 920 + k * 28; line(`M${x},${DESK + 100} q${-16},-30 0,-60 q${16 + Math.sin(t + k) * 6},-30 0,-60`, '#F6EEE0', 4); } ctx.restore();
+    ctx.save(); ctx.globalAlpha = .3 * Math.max(...cand); for (let k = 0; k < 3; k++) { const x = OX + 920 + k * 28; line(`M${x},${DESK + 100} q${-16},-30 0,-60 q${16 + Math.sin(t + k) * 6},-30 0,-60`, '#F6EEE0', 4); } ctx.restore();
+    blowingSnow(t, open);
   });
 }

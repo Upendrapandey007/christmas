@@ -126,7 +126,7 @@ export function drawHouse(t, s) {
     // warm light behind the gable window, the house, then live window glass and lights
     const { x, y, w, h } = WIN, L = s.lit;
     put(houseL());
-    paneGlass(x, y, w, h, L, t);
+    paneGlass(x, y, w, h, L, t, s);
     for (const wx of [1680, 1920]) { ctx.fillStyle = rgba('#FFB860', .32 * s.lights * (.85 + .15 * Math.sin(t * 2 + wx))); ctx.fillRect(wx - 36, 1192, 72, 88); }
     if (L > 0) { glow(x, y + 10, 260 * (.7 + .3 * L), '#FFB04A', .42 * L); glow(x, y + 150, 340, '#FF9A3A', .12 * L); }
     // string lights along the eaves come on one by one
@@ -145,13 +145,14 @@ export function drawHouse(t, s) {
     ink(`M${lx - 36},${ly - 40} H${lx + 36} L${lx},${ly - 66}Z`, '#3A2A1A', 3.5, '#1A120C'); ink(`M${lx - 40},${ly + 54} H${lx + 40} v12 H${lx - 40}Z`, '#3A2A1A', 3, '#1A120C');
     for (const dx of [-14, 14]) line(`M${lx + dx},${ly - 40} L${lx + dx * 1.2},${ly + 54}`, '#2A1E14', 2.5);
     ink(`M${lx - 7},${ly + 52} V${ly + 14} H${lx + 7} V${ly + 52}Z`, '#F2E4C4', 1.5);
-    flame(lx, ly + 14, .55, t, s.cta);
+    flame(lx, ly + 14, .55, t, s.cta, .08);
+    lanternHint(t, s.cta * (1 - (s.ctaOut || 0)) * (s.hint ?? 1));
     // falling snow in front
     snowfall(t, [500, 200, 2600, 2300], 160, { s: 6, v: 80, wind: 26 });
   });
 }
 
-function paneGlass(x, y, w, h, L, t) {
+function paneGlass(x, y, w, h, L, t, s = {}) {
   // dark glass reflecting the night, warming to candlelight with curtain and garland silhouettes
   ctx.save(); ctx.beginPath(); ctx.rect(x - w / 2, y - h / 2, w, h); ctx.clip();
   ctx.fillStyle = '#111A30'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
@@ -162,7 +163,28 @@ function paneGlass(x, y, w, h, L, t) {
     for (let i = 0; i < 8; i++) dot(x - w / 2 + 6 + i * w / 7.5, y - h / 2 + 12 + Math.sin(i * 1.3) * 3, 2.5, rgba('#FFF2C0', .5 + .5 * Math.sin(t * 2 + i)));
     ctx.globalAlpha = 1;
   }
+  // the room itself, seen through the glass as we come close (drawn by the director)
+  if (s.inside && s.insideA > 0) { ctx.globalAlpha = s.insideA; s.inside(x - w / 2, y - h / 2, w, h); ctx.globalAlpha = 1; }
   ctx.restore();
-  // mullions
-  line(`M${x},${y - h / 2} V${y + h / 2} M${x - w / 2},${y} H${x + w / 2}`, '#5A1E22', 8);
+  const open = clamp(s.open || 0);
+  if (open <= 0) { line(`M${x},${y - h / 2} V${y + h / 2} M${x - w / 2},${y} H${x + w / 2}`, '#5A1E22', 8); return; }
+  // the two casements swing inward, away from us
+  const th = open * 1.45, c = Math.cos(th);
+  for (const side of [-1, 1]) { const hx = x + side * w / 2, fx = hx - side * (w / 2) * c, d = h * .05 * Math.sin(th);
+    const P = (u, v) => [hx + (fx - hx) * u, (y - h / 2 + d * u) + (h - 2 * d * u) * v];
+    const q = (u0, v0, u1, v1) => { const p = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; return `M${p[0]}L${p[1]}L${p[2]}L${p[3]}Z`; };
+    ink(q(0, 0, 1, 1), null, 7, '#5A1E22'); ink(q(0, .47, 1, .53), '#5A1E22', 0); ink(q(.9, 0, 1, 1), '#5A1E22', 0);
+    ink(q(.06, .03, .9, .47), rgba('#FFE6B0', .12), 0); ink(q(.06, .53, .9, .97), rgba('#FFE6B0', .12), 0); }
+  if (open < 1) glow(x, y, 120, '#FFE0A0', .5 * Math.sin(open * Math.PI));
+}
+
+/** a game-style beacon round the lantern so it is clear where to tap */
+export function lanternHint(t, a) {
+  if (a <= 0) return; const lx = LANTERN.x + 50, ly = LANTERN.y;
+  for (let k = 0; k < 3; k++) { const p = ((t * .6 + k / 3) % 1); ctx.save(); ctx.globalAlpha = a * (1 - p) * .8; ctx.strokeStyle = '#FFD890'; ctx.lineWidth = 6 * (1 - p) + 1.5; ctx.shadowColor = '#FFB050'; ctx.shadowBlur = 20;
+    ctx.beginPath(); ctx.ellipse(lx, ly, 90 + p * 150, (90 + p * 150) * .95, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
+  for (let i = 0; i < 7; i++) { const ang = t * 1.2 + i / 7 * TAU, r = 120 + Math.sin(t * 2 + i) * 10; const px = lx + Math.cos(ang) * r, py = ly + Math.sin(ang) * r * .9; glow(px, py, 26, '#FFD27A', .6 * a); dot(px, py, 3.2, rgba('#FFF8E0', a)); }
+  // a little bouncing pointer above it
+  const by = ly - 250 - Math.abs(Math.sin(t * 3)) * 34; ctx.save(); ctx.globalAlpha = a;
+  ink(`M${lx},${by + 70} l-34,-44 h20 v-46 h28 v46 h20Z`, '#F6D06A', 4, '#6A4A18'); ctx.restore();
 }
