@@ -1,5 +1,5 @@
 // The story's running order: which scene is on screen, its timeline, and the camera.
-import { stage, setCam, cam, mixView, toStage, toScreen, layerAt } from './engine/stage.js';
+import { stage, setCam, cam, mixView, toStage, toScreen, layerAt, vhOf } from './engine/stage.js';
 import { ctx, clamp, seg, sio, eo, eio } from './engine/core.js';
 import { layer, dab, R, ramp, kuw, rgba } from './engine/paint.js';
 
@@ -11,6 +11,7 @@ import { envelopeFront } from './scenes/envelope.js';
 import { text, ink, glow, line } from './engine/draw.js';
 import { drawSend, S as SEND, clearSparks } from './scenes/send.js';
 import { drawFlight, warmFlight, F as FLY } from './scenes/flight.js';
+import { drawWorkshop, warmWorkshop, workshopView, WS } from './scenes/workshop.js';
 
 const P = () => stage.portrait;
 const framings = {
@@ -131,6 +132,7 @@ export const director = {
     this.phase = phase; this.t0 = 0; if (!q) return;
     if (q.has('to')) { letter.to = q.get('to'); letter.toName = q.get('name') || ''; letter.body = q.get('body') || ''; letter.fromName = q.get('from') || ''; letter.step = q.get('step') || 'body'; }
     if (phase === 'flight') { this.t0 = 0; return; }
+    if (phase === 'arrive') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); return; }
     if (phase === 'send') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); TW.paper(() => {}, TW._r.bottom, 0); TW.settle(); this.camNow = t < SEND.FLY[0] ? framings.fold() : framings.roomWin(); if (t < 1) this.camNow = framings.type(); return; }
     if (phase !== 'house' && phase !== 'intro') { this.t0 = -5; this.camNow = (phase === 'choose' || phase === 'pick' ? framings.choose : framings.type)(); }
   },
@@ -154,7 +156,17 @@ export const director = {
     if (this.phase === 'flight') {
       if (lt < FLY.OUT && lt + dt * 1.01 >= FLY.OUT) this.wantSnap = true;
       drawFlight(T, Math.min(lt, FLY.END), letter.to, dt); this.dissolve(T); this.plaqueRect = null;
+      if (lt > FLY.END) { this.go('arrive', true); clearSparks(); }
       return { vig: .3, bloom: .45 };
+    }
+    if (this.phase === 'arrive') {
+      const U = Math.max(TW._r.bottom + 60, 1100), τ = Math.min(lt, WS.END + 30);
+      if (letter.to === 'santa') {
+        const v = workshopView(τ, U, TW.PW, vhOf); cam.base = v.from || v; cam.sway = .5; cam.cur = v.from ? mixView(v.from, v, v.mix) : v;
+        drawWorkshop(T, τ, TW.paperCanvas, U, dt);
+      }
+      this.dissolve(T); this.plaqueRect = null;
+      return { vig: .3, bloom: .5 };
     }
     // inside the room
     if (this.phase === 'intro' && lt >= T_DESK) { this.go('choose'); }
@@ -195,7 +207,7 @@ export const director = {
     }
     // paint the flight ahead of time while the visitor types, a little at a time
     if ((this.phase === 'type' || this.phase === 'send') && pl > 1.5 && letter.to) {
-      if (this.warmFor !== letter.to) { this.warmFor = letter.to; this.warm = warmFlight(letter.to); this.warmT = 0; }
+      if (this.warmFor !== letter.to) { this.warmFor = letter.to; const k = letter.to; this.warm = (function* () { yield* warmFlight(k); if (k === 'santa') yield* warmWorkshop(); })(); this.warmT = 0; }
       if (this.warm && T - this.warmT > .4) { this.warmT = T; if (this.warm.next().done) this.warm = null; }
     }
     if (this.phase === 'pick' && pl > 1) { this.go('type'); }
