@@ -17,7 +17,7 @@ document.getElementById('loading').style.opacity = 0;
 
 let last = performance.now(), T = 0;
 function frame(now, fixed) {
-  const dt = fixed === undefined ? Math.min(.05, (now - last) / 1000) : 1 / 30; last = now; T = fixed ?? T + dt; cam.t = T;
+  const dt = fixed === undefined ? Math.min(.1, (now - last) / 1000) : 1 / 30; last = now; T = fixed ?? T + dt; cam.t = T;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
   ctx.fillStyle = '#0A1028'; ctx.fillRect(0, 0, stage.W, stage.H);
   const fx = director.frame(T, dt);
@@ -31,4 +31,18 @@ if (params.has('still')) {
   const t = +params.get('still'); director.seek(params.get('at') || 'house', t, params); frame(0, t); frame(0, t);
   const pre = document.createElement('pre'); pre.id = 'shot'; pre.textContent = cv.toDataURL('image/jpeg', .9); pre.hidden = true; document.body.append(pre); document.title = 'ready';
 }
-else requestAnimationFrame(function loop(n) { frame(n); requestAnimationFrame(loop); });
+else if (!params.has('auto')) requestAnimationFrame(function loop(n) { frame(n); requestAnimationFrame(loop); });
+// test drive: ?auto=santa|friend plays the whole story with scripted input and leaves snapshots (used by the capture script)
+if (params.has('auto')) {
+  const kind = params.get('auto'), shots = [], snap = (tag) => shots.push(tag + '|' + cv.toDataURL('image/jpeg', .7));
+  let at = 0; const d = director, wait = async (s) => { for (let i = 0; i < s * 30; i++) { at += 1 / 30; frame(0, at); if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0)); } };
+  (async () => {
+    await wait(2); snap('house'); d.lanternBtn.click(); await wait(4.5); snap('push'); await wait(9); snap('desk');
+    d.envBtn[kind].click(); await wait(2.5);
+    const type = (s) => { for (const ch of s) { d.field.value += ch; d.field.dispatchEvent(new Event('input')); } };
+    if (kind === 'friend') { type('Maya'); d.next(); }
+    type('Thank you for the snowy walks and the cocoa. I hope your Christmas is warm and full of light.'); snap('typed'); d.next(); type('Sam'); d.next();
+    await wait(5); snap('fold'); await wait(5); snap('wings'); await wait(5); snap('flight1'); await wait(6); snap('flight2'); await wait(7); snap('arrive1'); await wait(7); snap('arrive2'); await wait(5); snap('end');
+    const pre = document.createElement('pre'); pre.id = 'auto'; pre.textContent = shots.join('\n'); pre.hidden = true; document.body.append(pre); document.title = 'done';
+  })().catch((e) => (document.body.dataset.err = 'auto ' + e.stack));
+}
