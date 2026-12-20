@@ -106,7 +106,7 @@ const nearL = () => layer('house/near', [0, 1300, 3600, 1300], () => {
 /** state: { lit 0..1 (window), lights 0..1 (eave lights), lantern 0..1 hover glow, title 0..1, cta 0..1 } */
 /** the call to action, in screen space near the bottom so it fits every screen */
 export function drawCTA(t, s) {
-  if (s.cta <= 0) return; const W = stage.W, H = stage.H, u = Math.min(W, H) / 1080, y = H * (stage.portrait ? .8 : .83);
+  if (s.cta <= 0) return; const W = stage.W, H = stage.H, u = Math.min(W, H) / 1080, y = H * (stage.portrait ? .8 : .68);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = s.cta * (1 - (s.ctaOut || 0));
   const o = { color: '#F6EBCF', shadow: 'rgba(8,12,32,.95)', blur: 18 * u };
   if (stage.portrait) { text('Send a letter to Santa,', W / 2, y, 64 * u, o); text('or to someone you love.', W / 2, y + 72 * u, 64 * u, o); }

@@ -1,7 +1,7 @@
 window.addEventListener("error", (e) => { document.body.dataset.err = (e.message || "") + " @" + (e.filename || "") + ":" + e.lineno; }); window.addEventListener("unhandledrejection", (e) => { document.body.dataset.err = String(e.reason && e.reason.stack || e.reason); });
 // Boot: fonts, stage, painting engine, then hand over to the director.
 import { initStage, stage, cam } from './engine/stage.js';
-import { initPaint, post } from './engine/paint.js';
+import { initPaint, post, useBaked, bakedKeys } from './engine/paint.js';
 import { ctx } from './engine/core.js';
 import { director } from './director.js';
 import { readLink, drawBell } from './finale.js';
@@ -12,6 +12,15 @@ initStage(cv); initPaint();
 await Promise.all(['Fell', 'FellIt', 'FellSC', 'Elite'].map((f) => document.fonts.load(`40px ${f}`)));
 const params = new URLSearchParams(location.search);
 await director.init(params);
+// painted layers baked at build time: wait for the opening scenes, let the rest arrive in the background
+if (!params.has('bake') && !params.has('fresh')) { try { const m = await (await fetch('./layers/manifest.json')).json(); await useBaked(m, './layers/', (k) => /^(house|room)\//.test(k) || (location.hash.includes('letter=') && k.startsWith('friend/'))); } catch {} }
+if (params.has('bake')) { // build step: paint every layer and hand them over as images
+  const { warmFlight } = await import('./scenes/flight.js'), { warmWorkshop } = await import('./scenes/workshop.js'), { warmFriend } = await import('./scenes/friend.js'), { drawRoom } = await import('./scenes/room.js');
+  director.frame(0); director.seek('intro', 0); director.t0 = -9.6; director.frame(0); drawRoom(0, { candles: 1, lights: 1, open: 1 });
+  for (const g of [warmFlight('santa'), warmFlight('friend'), warmWorkshop(), warmFriend()]) for (const _ of g);
+  const out = {}; for (const { key, L } of bakedKeys()) { if (key.startsWith('frost/')) continue; out[key] = { url: L.c.toDataURL('image/webp', .86), meta: L.meta ?? null }; }
+  const pre = document.createElement('pre'); pre.id = 'bake'; pre.hidden = true; pre.textContent = JSON.stringify(out); document.body.append(pre); document.title = 'baked';
+}
 // paint every layer up front, behind the loading line, so the story never stalls mid-scene
 await new Promise((r) => setTimeout(r, 60));
 // sound: starts on the first tap or key, follows the scenes, and answers the story's moments

@@ -125,8 +125,17 @@ export function initPaint() { buildMasks(); initGL(); }
 // ---------- layers: painted once, cached by key ----------
 // A layer covers the world rect [x, y, w, h]; `res` = pixels per world unit. fn() paints in world units.
 const cache = new Map();
+// layers painted ahead of time (at build) arrive as images; until one has loaded, it is painted here instead
+const baked = new Map();
+export function useBaked(manifest, base, first = () => true) {
+  const loads = [];
+  for (const [key, m] of Object.entries(manifest)) { const img = new Image(); img.decoding = 'async'; const p = new Promise((r) => { img.onload = () => { baked.set(key, { img, meta: m.meta }); r(); }; img.onerror = r; }); img.src = base + m.file; if (first(key)) loads.push(p); }
+  return Promise.all(loads);
+}
+export const bakedKeys = () => [...cache.entries()].map(([k, L]) => ({ key: k, L }));
 export function layer(key, [x, y, w, h], fn, o = {}) {
   let L = cache.get(key); if (L) return L;
+  const b = baked.get(key); if (b) { L = { c: b.img, x, y, w, h, meta: b.meta, baked: true }; cache.set(key, L); return L; }
   const res = o.res || 1, c = mk(Math.ceil(w * res), Math.ceil(h * res)), g = c.getContext('2d'), old = ctx;
   g.scale(res, res); g.translate(-x, -y); setCtx(g); [BX, BY, BW, BH] = [x, y, w, h];
   let hh = 7; for (const ch of key) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0; seed(hh % 100000 + 1);
@@ -134,7 +143,7 @@ export function layer(key, [x, y, w, h], fn, o = {}) {
   const r = o.r ?? 3; if (r) { const out = pass(c, 'kuw', { r: r * res }); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(out, 0, 0); }
   L = { c, x, y, w, h, meta }; cache.set(key, L); return L;
 }
-export const dropLayers = (prefix) => { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) { const c = cache.get(k).c; c.width = c.height = 0; cache.delete(k); } };
+export const dropLayers = (prefix) => { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) { const L = cache.get(k); if (!L.baked) L.c.width = L.c.height = 0; cache.delete(k); } };
 export const put = (L) => ctx.drawImage(L.c, L.x, L.y, L.w, L.h);
 
 let tmp;
