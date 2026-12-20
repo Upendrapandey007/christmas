@@ -1,0 +1,27 @@
+{
+  "name": "the-christmas-letter",
+  "version": "1.0.0",
+  "description": "An illustrated, interactive Christmas letter storybook",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Upendrapandey007/christmas.git"
+  },
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/Upendrapandey007/christmas/issues"
+  },
+  "homepage": "https://github.com/Upendrapandey007/christmas#readme",
+  "devDependencies": {
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "three": "^0.171.0"
+  },
+  "private": true,
+  "type": "module"
+}
