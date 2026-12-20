@@ -37,6 +37,8 @@ export function apply(k = 1) {
 }
 export const layerAt = (k, fn) => { ctx.save(); apply(k); fn(); ctx.restore(); };
 /** world point -> CSS pixels on screen (for placing real buttons over painted ones) */
+/** world point to stage-canvas pixels (not CSS pixels) */
+export function toPx(x, y, k = 1) { const v = view(k), s = stage.W / v.vw; return { x: (x - v.cx) * s + stage.W / 2, y: (y - v.cy) * s + stage.H / 2, s }; }
 export function toScreen(x, y, k = 1) {
   const v = view(k), s = stage.W / v.vw, px = (x - v.cx) * s + stage.W / 2, py = (y - v.cy) * s + stage.H / 2;
   const r = stage.cv.getBoundingClientRect(); return { x: r.left + px / stage.W * r.width, y: r.top + py / stage.H * r.height, s: s / stage.W * r.width };

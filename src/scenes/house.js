@@ -2,7 +2,7 @@
 import { ctx, TAU, clamp, seg, eo, sio, hash } from '../engine/core.js';
 import { layer, put, wash, box, sky, puffs, ground, dab, R, ramp, mix, rgba } from '../engine/paint.js';
 import { ink, line, dot, glow, text, flame, snowfall } from '../engine/draw.js';
-import { layerAt, stage } from '../engine/stage.js';
+import { layerAt, stage, toPx } from '../engine/stage.js';
 
 export const SNOW = ['#222C56', '#33427A', '#4B5F96', '#6E84B6', '#9DB0D6'];
 export const PINE = ['#0C1528', '#16243E', '#22385A', '#355274'];
@@ -106,20 +106,29 @@ const nearL = () => layer('house/near', [0, 1300, 3600, 1300], () => {
 /** state: { lit 0..1 (window), lights 0..1 (eave lights), lantern 0..1 hover glow, title 0..1, cta 0..1 } */
 /** the call to action, in screen space near the bottom so it fits every screen */
 export function drawCTA(t, s) {
-  if (s.cta <= 0) return; const W = stage.W, H = stage.H, u = Math.min(W, H) / 1080, y = H * (stage.portrait ? .8 : .68);
+  if (s.cta <= 0) return; const W = stage.W, H = stage.H, u = Math.min(W, H) / 1080, P = stage.portrait;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = s.cta * (1 - (s.ctaOut || 0));
-  const o = { color: '#F6EBCF', shadow: 'rgba(8,12,32,.95)', blur: 18 * u };
-  if (stage.portrait) { text('Send a letter to Santa,', W / 2, y, 64 * u, o); text('or to someone you love.', W / 2, y + 72 * u, 64 * u, o); }
-  else text('Send a letter to Santa, or to someone you love.', W / 2, y, 54 * u, o);
-  text('tap the lantern', W / 2, y + (stage.portrait ? 150 : 76) * u, 40 * u, { face: 'fellit', color: rgba('#F6D79A', .55 + .45 * Math.sin(t * 2.4)), shadow: 'rgba(8,12,32,.95)', blur: 12 * u });
+  const o = { color: '#F6EBCF', shadow: 'rgba(8,12,32,.95)', blur: 18 * u }, tap = (x, y, align) => text('tap the lantern', x, y, 40 * u, { align, face: 'fellit', color: rgba('#F6D79A', .55 + .45 * Math.sin(t * 2.4)), shadow: 'rgba(8,12,32,.95)', blur: 12 * u });
+  const L = toPx(LANTERN.x + 50, LANTERN.y, 1.25);
+  if (P) { // under the lantern, sized to the room left below it
+    const y0 = L.y + 105 * L.s, f = Math.max(17 * u, Math.min(64 * u, (H * .985 - y0) / 2.95)), y = y0 + f * .55;
+    text('Send a letter to Santa,', W / 2, y, f, o); text('or to someone you love.', W / 2, y + f * 1.12, f, o);
+    text('tap the lantern', W / 2, y + f * 2.25, f * .62, { face: 'fellit', color: rgba('#F6D79A', .55 + .45 * Math.sin(t * 2.4)), shadow: 'rgba(8,12,32,.95)', blur: 12 * u });
+  } else { // beside the lantern, on the snow by the fence
+    const x = L.x + 170 * L.s, y = L.y - 40 * u, f = Math.min(54 * u, (W - x - 30 * u) / 11.5);
+    text('Send a letter to Santa,', x, y, f, { ...o, align: 'left' }); text('or to someone you love.', x, y + f * 1.2, f, { ...o, align: 'left' }); tap(x, y + f * 2.5, 'left');
+  }
+  ctx.restore();
+}
+/** the title, in screen space at the top so no screen shape crops it */
+export function drawTitle(s) {
+  if (!(s.title > 0)) return; const W = stage.W, H = stage.H, u = Math.min(W, H) / 1080, P = stage.portrait;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = s.title * (1 - (s.ctaOut || 0));
+  text('The Christmas Letter', W / 2, P ? Math.max(H * .1, 170 * u) : H * .13, Math.min(P ? 92 * u : 128 * u, W / 11), { color: '#F6EBCF', shadow: 'rgba(255,214,140,.55)', blur: 30 * u });
   ctx.restore();
 }
 export function drawHouse(t, s) {
   layerAt(.08, () => { put(skyL()); put(starsL()); for (let i = 0; i < 40; i++) { const x = hash(i) * 3600, y = hash(i, 2) * 1000 - 150, tw = .5 + .5 * Math.sin(t * (1 + hash(i, 3) * 2) + i); dot(x, y, 2.4, rgba('#FFF8E0', .5 * tw)); } });
-  // title in the sky
-  if (s.title > 0) layerAt(.15, () => { ctx.globalAlpha = s.title; const y = stage.portrait ? 520 : 680;
-    text('The Christmas Letter', HX, y, stage.portrait ? 104 : 150, { color: '#F6EBCF', shadow: 'rgba(255,214,140,.55)', blur: 30 });
-    ctx.globalAlpha = 1; });
   layerAt(.3, () => put(farL()));
   layerAt(.55, () => put(midL()));
   layerAt(1, () => {

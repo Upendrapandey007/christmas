@@ -3,7 +3,7 @@ import { stage, setCam, cam, mixView, toStage, toScreen, layerAt, vhOf } from '.
 import { ctx, setCtx, clamp, seg, sio, eo, eio } from './engine/core.js';
 import { layer, dab, R, ramp, kuw, rgba } from './engine/paint.js';
 
-import { drawHouse, drawCTA, WIN, LANTERN } from './scenes/house.js';
+import { drawHouse, drawCTA, drawTitle, WIN, LANTERN } from './scenes/house.js';
 import { drawRoom, TYPE_AT, ROOM_WIN, CANDLES, TREE, WINDOW_HIT } from './scenes/room.js';
 import { makeTypewriter } from './typewriter3d.js';
 import { letter, drawSheet, inputField, MAX_BODY, MAX_NAME } from './letter.js';
@@ -64,9 +64,9 @@ export const director = {
   phase: 'house', t0: 0, now: 0, hover: 0,
   async init() {
     setCam(framings.house()); TW = makeTypewriter();
-    this.lanternBtn = button('Light the lantern and begin', 'hit', () => { if (this.phase === 'house') { this.go('intro'); this.onStart?.(); } });
+    this.lanternBtn = button('Light the lantern and begin', 'hit', () => { if (this.phase === 'house') { this.go('intro'); this.onStart?.(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.skipIntro(); } });
     this.lanternBtn.addEventListener('pointerenter', () => (this.hoverT = 1)); this.lanternBtn.addEventListener('pointerleave', () => (this.hoverT = 0));
-    this.skipBtn = button('Skip intro', 'ink', () => { if (this.phase === 'intro') this.t0 = this.now - T_DESK + .01; });
+    this.skipBtn = button('Skip intro', 'ink', () => this.skipIntro());
     addEventListener('keydown', (e) => { if (this.phase === 'house' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.lanternBtn.click(); } });
     // choosing the envelope
     this.envBtn = {};
@@ -196,6 +196,7 @@ export const director = {
   receive(L) { // a friend opened a magic link: straight to their window
     letter.to = 'friend'; letter.toName = L.toName; letter.body = L.body; letter.fromName = L.fromName; letter.step = 'done'; updateSheet(0, ''); this.go('receive');
   },
+  skipIntro() { if (this.phase === 'intro') { this.t0 = this.now - T_DESK + .01; this.snap ||= document.createElement('canvas'); this.snap.width = stage.W; this.snap.height = stage.H; this.snap.getContext('2d').drawImage(stage.cv, 0, 0); this.snapT = this.now; } },
   go(phase, dissolve) { this.phase = phase; this.t0 = this.now; this.cueAt = -1; if (dissolve) this.wantSnap = true; this.onPhase?.(phase); },
   cues(τ, list) { // fire sound cues as the scene's clock passes them
     const prev = this.cueAt ?? -1; this.cueAt = τ; if (!this.sfx || τ <= prev) return;
@@ -240,7 +241,7 @@ export const director = {
         const view = { ...R0, vw: R0.vw * (1 + (sEnd - 1) * Math.pow(p, 3)) }, img = this.roomShot(T, view);
         hs.inside = (x, y, w, h) => { const cw = w / h > W / H ? w : h * W / H, ch = cw * H / W; ctx.drawImage(img, x + w / 2 - cw / 2, y + h / 2 - ch / 2, cw, ch); };
       }
-      drawHouse(T, hs); drawCTA(T, hs);
+      drawHouse(T, hs); drawCTA(T, hs); drawTitle(hs);
       return { vig: .3, bloom: .4 };
     }
     if (this.phase === 'flight') {
@@ -320,7 +321,7 @@ export const director = {
       const left = letter.step === 'body' ? `${MAX_BODY - letter.body.length} letters left` : letter.step === 'to' ? 'first, their name' : 'then press Enter';
       this.plaqueRect = plaque(T, letter.step === 'from' ? 'Send it off' : letter.step === 'to' ? 'Next' : 'Send it off', left, eo(seg(pl, .3, 1)));
     } else this.plaqueRect = null;
-    this.hints(T, pl);
+    this.hints(T, pl); if (this.phase === 'choose' || this.phase === 'intro') this.dissolve(T);
     return { vig: .26, bloom: .42 };
   },
 };

@@ -67,7 +67,7 @@ if (params.has('auto')) {
   const kind = params.get('auto'), shots = [], snap = (tag) => shots.push(tag + '|' + cv.toDataURL('image/jpeg', .7));
   let at = 0; const d = director, wait = async (s) => { for (let i = 0; i < s * 30; i++) { at += 1 / 30; frame(0, at); if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0)); } };
   (async () => {
-    await wait(2); snap('house'); d.lanternBtn.click(); await wait(4.5); snap('push'); await wait(9); snap('desk');
+    await wait(2); snap('house'); d.lanternBtn.click(); if (params.has('skip')) { await wait(3); d.skipBtn.click(); await wait(.3); snap('skipfade'); await wait(2); snap('desk'); } else { await wait(4.5); snap('push'); await wait(9); snap('desk'); }
     d.envBtn[kind].click(); await wait(2.5);
     const type = (s) => { for (const ch of s) { d.field.value += ch; d.field.dispatchEvent(new Event('input')); } };
     if (kind === 'friend') { type('Maya'); d.next(); }
