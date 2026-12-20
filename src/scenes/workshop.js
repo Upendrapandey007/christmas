@@ -174,7 +174,7 @@ function sheet(src, U, x, top, w, unfold, tilt) {
 }
 /** the red ink of the North Pole stamp (painted once into its own little canvas, then reused) */
 const stampCache = {};
-function stampCanvas(date) {
+export function stampCanvas(date) {
   if (stampCache[date]) return stampCache[date];
   const c = document.createElement('canvas'); c.width = 640; c.height = 320; const g = c.getContext('2d'), k = 2; g.scale(k, k); g.translate(160, 80);
   const col = '#B8221C'; g.strokeStyle = col; g.lineWidth = 6; g.beginPath(); g.roundRect(-150, -70, 300, 140, 22); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.roundRect(-138, -58, 276, 116, 16); g.stroke();

@@ -12,6 +12,8 @@ import { text, ink, glow, line } from './engine/draw.js';
 import { drawSend, S as SEND, clearSparks } from './scenes/send.js';
 import { drawFlight, warmFlight, F as FLY } from './scenes/flight.js';
 import { drawWorkshop, warmWorkshop, workshopView, WS } from './scenes/workshop.js';
+import { drawFriendWindow, warmFriend, friendView, readRect, FT } from './scenes/friend.js';
+import { drawEndCard, makePostcard, savePostcard, magicLink, copyLink, shareLink, readLink } from './finale.js';
 
 const P = () => stage.portrait;
 const framings = {
@@ -75,6 +77,8 @@ export const director = {
     this.paperBtn = button('Type your letter', 'hit', () => this.field.focus());
     this.sendBtn = button('Send it off', 'hit', () => this.next());
     this.winBtn = button('Open the window', 'hit', () => this.toggleWindow());
+    this.endBtns = [0, 1, 2, 3].map((i) => { const b = button('', 'hit', () => { const r = this.endRects?.[i]; if (r) this.endAction(r.id); }); b.addEventListener('pointerenter', () => (this.endHover = this.endRects?.[i]?.id)); b.addEventListener('pointerleave', () => (this.endHover = null)); return b; });
+    this.openBtn = button('Open the letter', 'hit', () => { if (this.envRect && this.openT0 == null) { this.openT0 = this.now; this.onOpen?.(); } });
     this.candleBtn = CANDLES.map((c, i) => button('Blow out the candle', 'hit', () => this.toggleCandle(i)));
     this.treeBtn = button('Light up the tree', 'hit', () => this.tapTree());
     const vv = window.visualViewport; this.maxH = innerHeight;
@@ -83,8 +87,9 @@ export const director = {
   },
   pick(kind) {
     if (this.phase !== 'choose') return; letter.to = kind; letter.toName = ''; letter.fromName = ''; letter.body = ''; letter.step = kind === 'friend' ? 'to' : 'body';
-    this.field.value = ''; this.field.maxLength = kind === 'friend' ? MAX_NAME : MAX_BODY; this.field.focus({ preventScroll: true }); this.go('pick');
-    if (TW) for (let i = 0; i < 11; i++) setTimeout(() => TW.hit('DEAR SANTA,'[i], this.now), 900 + i * 45);
+    if (kind === 'friend' && this.replyTo) { letter.toName = this.replyTo; letter.step = 'body'; } this.replyTo = null;
+    this.field.value = ''; this.field.maxLength = letter.step === 'to' ? MAX_NAME : MAX_BODY; this.field.focus({ preventScroll: true }); this.go('pick');
+    if (TW) for (let i = 0; i < 11; i++) setTimeout(() => { TW.hit('DEAR SANTA,'[i], this.now); this.onKey?.('DEAR SANTA,'[i]); }, 900 + i * 45);
     this.onPick?.(kind);
   },
   typed(v) {
@@ -105,6 +110,7 @@ export const director = {
     this.onReturn?.(); this.field.focus();
   },
   overlay(T) {
+    if (this.wantScene) { this.wantScene = false; const c = document.createElement('canvas'); c.width = stage.W; c.height = stage.H; c.getContext('2d').drawImage(stage.cv, 0, 0); this.sceneShot = c; }
     if (this.wantSnap) { this.wantSnap = false; this.snap ||= document.createElement('canvas'); this.snap.width = stage.W; this.snap.height = stage.H; this.snap.getContext('2d').drawImage(stage.cv, 0, 0); this.snapT = T; }
     this.hover += ((this.hoverT || 0) - this.hover) * .15;
     const house = this.phase === 'house';
@@ -117,6 +123,9 @@ export const director = {
     putW(this.winBtn, WINDOW_HIT.x, WINDOW_HIT.y - 60, WINDOW_HIT.w * .9, WINDOW_HIT.h * .7); this.winBtn.setAttribute('aria-label', this.room.openTo ? 'Close the window' : 'Open the window');
     CANDLES.forEach(([x, y, sc], i) => { putW(this.candleBtn[i], x, y - 20, 110 * sc, 150 * sc); this.candleBtn[i].setAttribute('aria-label', this.room.lit[i] ? 'Blow out the candle' : 'Light the candle'); });
     putW(this.treeBtn, TREE.x, TREE.y, TREE.w * .8, TREE.h * .8);
+    const c0 = stage.cv.getBoundingClientRect(), kk = c0.width / stage.W;
+    this.endBtns.forEach((b, i) => { const r = this.endRects?.[i]; b.hidden = !r; if (r) { place(b, c0.left + r.x * kk, c0.top + r.y * kk, r.w * kk, r.h * kk); b.setAttribute('aria-label', this.endItems()[i]?.label || ''); } });
+    this.openBtn.hidden = !this.envRect; if (this.envRect) { const p = toScreen(this.envRect.x, this.envRect.y); place(this.openBtn, p.x, p.y, this.envRect.w * 1.3 * p.s, this.envRect.w * .9 * p.s); }
     const r = this.plaqueRect; this.sendBtn.hidden = !r; if (r) { const c = stage.cv.getBoundingClientRect(), k = c.width / stage.W; place(this.sendBtn, c.left + (r.x + r.w / 2) * k, c.top + (r.y + r.h / 2) * k, r.w * k, r.h * k); this.sendBtn.setAttribute('aria-label', letter.step === 'to' ? 'Next' : 'Send it off'); }
   },
   room: { open: 0, openTo: 0, candles: [1, 1, 1], lit: [1, 1, 1], snuffed: [], mode: 0, burst: undefined },
@@ -155,7 +164,44 @@ export const director = {
     ctx.strokeStyle = '#7A5A30'; ctx.lineWidth = 2.5 * u; ctx.stroke();
     text(msg, W / 2, y + 2 * u, 44 * u, { face: 'fellit', color: '#4A2E14' }); ctx.restore();
   },
-  go(phase, dissolve) { this.phase = phase; this.t0 = this.now; if (dissolve) this.wantSnap = true; },
+  lift(e) { const a = sio(seg(e, 0, 1.4)); if (a > 0) cam.cur = { ...cam.cur, cy: cam.cur.cy + a * vhOf(cam.cur.vw) * .2 }; }, // make room for the end card
+  endItems() {
+    if (this.phase === 'receive') return [{ id: 'reply', label: 'Write one back', icon: '✎' }, { id: 'save', label: 'Save the postcard', icon: '✉' }];
+    if (letter.to === 'santa') return [{ id: 'save', label: 'Save your postcard', icon: '✉' }, { id: 'again', label: 'Write another letter', icon: '✎', color: '#2F5A3A' }];
+    return [{ id: 'link', label: 'Copy the magic link', icon: '❦' }, ...(navigator.share ? [{ id: 'share', label: 'Send it', icon: '➶', color: '#2F5A3A' }] : []), { id: 'save', label: 'Save the postcard', icon: '✉' }, { id: 'again', label: 'Write another', icon: '✎', color: '#5A4A1A' }];
+  },
+  endCard(T, e) {
+    const a = e > 0 ? seg(e, 0, .9) : 0; if (e > -.3 && !this.sceneShot && !this.wantScene) this.wantScene = true;
+    if (a > 0 && !this._chimed) { this._chimed = true; this.sfx?.chime(); }
+    if (a <= 0) { this.endRects = []; return; }
+    const title = this.phase === 'receive' ? `With love, from ${letter.fromName || 'a friend'}` : letter.to === 'santa' ? "Your letter is on Santa's board" : `Your letter is waiting on ${letter.toName || 'their'}'s windowsill`;
+    const sub = this.phase === 'receive' ? 'Keep it, or write a letter back.' : letter.to === 'santa' ? 'Stamped and received at the North Pole.' : 'Send them the magic link so they can open it.';
+    this.endRects = drawEndCard(T, a, title, sub, this.endItems(), this.endHover);
+    if (this.toast && T - this.toast.t < 2.4) this.banner(T, this.toast.msg, Math.min(1, (2.4 - (T - this.toast.t)) * 2), true);
+  },
+  async endAction(id) {
+    const kind = this.phase === 'receive' ? 'friend' : letter.to, say = (msg) => msg && (this.toast = { msg, t: this.now });
+    if (id === 'save') { const r = await savePostcard(makePostcard(this.sceneShot || stage.cv, kind)); say(r === 'saved' ? 'Postcard saved' : r === 'shared' ? 'Postcard shared' : ''); }
+    if (id === 'link') say((await copyLink(magicLink())) && 'Magic link copied');
+    if (id === 'share') say(await shareLink(magicLink(), letter.toName) === 'copied' ? 'Magic link copied' : '');
+    if (id === 'again' || id === 'reply') this.restart(id === 'reply' ? letter.fromName : null);
+    this.onEnd?.(id);
+  },
+  restart(replyTo) { // back to the desk for another letter, without the intro
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    this.replyTo = replyTo || null; this.openT0 = null; this._opened = false; this._chimed = false; this.sceneShot = null; this.endRects = []; clearSparks();
+    letter.toName = ''; letter.fromName = ''; letter.body = ''; letter.step = 'choose'; this._n = 0; this.warmFor = null;
+    TW.showPaper(true); TW.paper(() => {}, 0, 0); this.camNow = framings.desk(); this.go('choose', true);
+  },
+  receive(L) { // a friend opened a magic link: straight to their window
+    letter.to = 'friend'; letter.toName = L.toName; letter.body = L.body; letter.fromName = L.fromName; letter.step = 'done'; updateSheet(0, ''); this.go('receive');
+  },
+  go(phase, dissolve) { this.phase = phase; this.t0 = this.now; this.cueAt = -1; if (dissolve) this.wantSnap = true; this.onPhase?.(phase); },
+  cues(τ, list) { // fire sound cues as the scene's clock passes them
+    const prev = this.cueAt ?? -1; this.cueAt = τ; if (!this.sfx || τ <= prev) return;
+    for (const [at, fn] of list) if (prev < at && at <= τ) fn(this.sfx);
+  },
+  every(τ, from, to, step, fn) { const prev = this.cueEvery ?? -1; this.cueEvery = τ; if (!this.sfx || τ < from || τ > to) return; if (Math.floor((τ - from) / step) !== Math.floor((prev - from) / step)) fn(this.sfx); },
   dissolve(T) { // fade the last frame of the old shot over the new one
     const a = this.snap && this.snapT !== undefined ? 1 - seg(T - this.snapT, 0, .8) : 0; if (a <= 0) return;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = sio(a); ctx.drawImage(this.snap, 0, 0, stage.W, stage.H); ctx.restore();
@@ -168,7 +214,7 @@ export const director = {
     if (q.has('open')) this.room.open = this.room.openTo = +q.get('open'); if (q.has('snuff')) { this.room.lit[1] = this.room.candles[1] = 0; this.room.snuffed[1] = t - +q.get('snuff'); } if (q.has('mode')) { this.room.mode = +q.get('mode'); this.room.burst = t - .5; }
     if (q.has('to')) { letter.to = q.get('to'); letter.toName = q.get('name') || ''; letter.body = q.get('body') || ''; letter.fromName = q.get('from') || ''; letter.step = q.get('step') || 'body'; }
     if (phase === 'flight') { this.t0 = 0; return; }
-    if (phase === 'arrive') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); return; }
+    if (phase === 'arrive' || phase === 'receive') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); if (q.has('opened')) this.openT0 = t - +q.get('opened'); return; }
     if (phase === 'send') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); TW.paper(() => {}, TW._r.bottom, 0); TW.settle(); this.camNow = t < SEND.FLY[0] ? framings.fold() : framings.roomWin(); if (t < 1) this.camNow = framings.type(); return; }
     if (phase !== 'house' && phase !== 'intro') { this.t0 = -5; this.camNow = (phase === 'choose' || phase === 'pick' ? framings.choose : framings.type)(); }
   },
@@ -200,16 +246,28 @@ export const director = {
     if (this.phase === 'flight') {
       if (lt < FLY.OUT && lt + dt * 1.01 >= FLY.OUT) this.wantSnap = true;
       drawFlight(T, Math.min(lt, FLY.END), letter.to, dt); this.dissolve(T); this.plaqueRect = null;
+      this.cues(lt, [[.2, (a) => a.sparkle(6)], [FLY.OUT + .3, (a) => a.sparkle(4)]]); this.every(lt, 0, FLY.END, .5, (a) => a.flap());
       if (lt > FLY.END) { this.go('arrive', true); clearSparks(); }
       return { vig: .3, bloom: .45 };
     }
-    if (this.phase === 'arrive') {
-      const U = Math.max(TW._r.bottom + 60, 1100), τ = Math.min(lt, WS.END + 30);
-      if (letter.to === 'santa') {
-        const v = workshopView(τ, U, TW.PW, vhOf); cam.base = v.from || v; cam.sway = .5; cam.cur = v.from ? mixView(v.from, v, v.mix) : v;
+    if (this.phase === 'arrive' || this.phase === 'receive') {
+      const U = Math.max(TW._r.bottom + 60, 1100), τ = Math.min(lt, 120); let endAt;
+      if (this.phase === 'arrive' && letter.to === 'santa') {
+        const v = workshopView(τ, U, TW.PW, vhOf); cam.base = v.from || v; cam.sway = .5; cam.cur = v.from ? mixView(v.from, v, v.mix) : v; endAt = WS.END; this.lift(τ - endAt);
         drawWorkshop(T, τ, TW.paperCanvas, U, dt);
+        this.cues(τ, [[.4, (a) => a.sparkle(5)], [WS.IN[1], (a) => a.thump(160, .3)], [WS.OPEN[0] + .1, (a) => { a.thump(220, .4); a.paper(.3); }], [WS.UNF[0], (a) => a.paper(.6)], [WS.LAUGH[0], (a) => a.thump(110, .25)], [WS.STAMP[0] + .5, (a) => a.thump(55, 1)], [WS.PIN[0], (a) => a.sparkle(6)], [WS.PIN[1], (a) => { a.thump(300, .25); a.chime(); }]]);
+      } else {
+        const recv = this.phase === 'receive', ot = this.openT0 != null ? T - this.openT0 : null, rr = readRect(U, TW.PW);
+        const v = friendView(τ, recv, ot != null ? { t: ot, cy: rr.cy, vw: rr.vw } : null); cam.base = v.from; cam.sway = .5; cam.cur = mixView(v.from, v, v.mix); if (!recv) this.lift(τ - FT.END);
+        const ready = recv && ot == null && τ > FT.TURN[1];
+        const r = drawFriendWindow(T, τ, { name: letter.toName, from: letter.fromName, src: TW.paperCanvas, U, openT: ot, dt, hint: ready });
+        this.envRect = ready ? r.env : null;
+        this.cues(τ, [[.4, (a) => a.sparkle(5)], [FT.IN[1], (a) => a.thump(180, .3)], [FT.TURN[0] + .3, (a) => a.sparkle(5)]]); if (ot != null && ot < .1 && !this._opened) { this._opened = true; this.sfx?.thump(220, .4); this.sfx?.paper(.8); setTimeout(() => this.sfx?.paper(.6), 1500); }
+        if (recv && τ > .4 && ot == null) this.banner(T, ready ? 'Tap the envelope to open it' : `A letter has arrived for ${letter.toName || 'you'}`, eo(seg(τ, .4, 1.2)), true);
+        endAt = recv ? (ot != null ? τ - ot + 4 + letter.body.length / 45 : 1e9) : FT.END;
       }
       this.dissolve(T); this.plaqueRect = null;
+      this.endCard(T, τ - endAt);
       return { vig: .3, bloom: .5 };
     }
     // inside the room
@@ -224,7 +282,7 @@ export const director = {
     if (this.phase === 'intro') this.camNow = null;
     // what the paper says
     if (TW && this.phase !== 'send') {
-      if (this.phase === 'choose') { letter.step = 'choose'; letter.n = Math.floor(seg(pl, .3, 1.5) * PROMPT.length); const n0 = this._n || 0; if (letter.n > n0) TW.hit(PROMPT[letter.n - 1], T); this._n = letter.n; }
+      if (this.phase === 'choose') { letter.step = 'choose'; letter.n = Math.floor(seg(pl, .3, 1.5) * PROMPT.length); const n0 = this._n || 0; if (letter.n > n0) { TW.hit(PROMPT[letter.n - 1], T); this.onKey?.(PROMPT[letter.n - 1]); } this._n = letter.n; }
       if (this.phase === 'intro' && it > T_DESK - 1) { letter.step = 'choose'; letter.n = 0; }
       if (letter.step === 'choose') { letter.prompt = PROMPT; }
       const hint = this.phase === 'type' ? { to: "type your friend's name, then press Enter", body: letter.body ? '' : 'type your letter here…', from: 'sign your name, then press Enter' }[letter.step] : '';
@@ -247,11 +305,14 @@ export const director = {
     if (this.phase === 'send') {
       TW.showPaper(pl < SEND.RISE0);
       layerAt(1, () => drawSend(pl, TW.paperCanvas, Math.max(TW._r.bottom + 60, 1100), TW.scroll, letter.to, { ...ENV.rest, w: 170, r: .2 }, dt));
+      this.cues(pl, [[.05, (a) => a.carriage()], [SEND.RISE0, (a) => a.paper(1)], [SEND.F1[0], (a) => a.paper(.6)], [SEND.F2[0], (a) => a.paper(.6)], [SEND.ENV[0], (a) => a.flap()], [SEND.IN[0], (a) => a.paper(.5)], [SEND.FLAP[0], (a) => a.paper(.3)],
+        [SEND.SEAL[0] + .15, (a) => a.thump(70, .9)], [SEND.LIFT[0], (a) => a.sparkle(3)], [SEND.WING[0], (a) => { a.chime(); a.sparkle(6); }], [SEND.FLY[0] + 1.9, (a) => a.sparkle(8)]]);
+      this.every(pl, SEND.WING[0] + .6, SEND.FLY[1], .42, (a) => a.flap());
       if (pl > SEND.END) { this.go('flight', true); clearSparks(); }
     }
     // paint the flight ahead of time while the visitor types, a little at a time
     if ((this.phase === 'type' || this.phase === 'send') && pl > 1.5 && letter.to) {
-      if (this.warmFor !== letter.to) { this.warmFor = letter.to; const k = letter.to; this.warm = (function* () { yield* warmFlight(k); if (k === 'santa') yield* warmWorkshop(); })(); this.warmT = 0; }
+      if (this.warmFor !== letter.to) { this.warmFor = letter.to; const k = letter.to; this.warm = (function* () { yield* warmFlight(k); if (k === 'santa') yield* warmWorkshop(); else yield* warmFriend(); })(); this.warmT = 0; }
       if (this.warm && T - this.warmT > .4) { this.warmT = T; if (this.warm.next().done) this.warm = null; }
     }
     if (this.phase === 'pick' && pl > 1) { this.go('type'); }

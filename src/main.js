@@ -4,6 +4,8 @@ import { initStage, stage, cam } from './engine/stage.js';
 import { initPaint, post } from './engine/paint.js';
 import { ctx } from './engine/core.js';
 import { director } from './director.js';
+import { readLink, drawBell } from './finale.js';
+import { audio } from './audio.js';
 
 const cv = document.getElementById('stage');
 initStage(cv); initPaint();
@@ -12,16 +14,35 @@ const params = new URLSearchParams(location.search);
 await director.init(params);
 // paint every layer up front, behind the loading line, so the story never stalls mid-scene
 await new Promise((r) => setTimeout(r, 60));
-if (!params.has('still')) { director.frame(0); director.seek('intro', 0); director.t0 = -9.6; director.frame(0); director.seek('house', 0); }
+// sound: starts on the first tap or key, follows the scenes, and answers the story's moments
+director.sfx = audio;
+const unlock = () => { audio.start(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+director.onPhase = (p) => audio.scene(p === 'pick' ? 'choose' : p);
+director.onStart = () => { audio.start(); audio.chime(); };
+director.onKey = (ch) => audio.key(ch);
+director.onReturn = () => audio.carriage();
+director.onPick = () => audio.paper(.4);
+director.onOpen = () => audio.start();
+director.onRoom = (what, v) => { if (what === 'window') audio.windowOpen(!!v); if (what === 'candle') v ? audio.sparkle(2) : audio.puff(); if (what === 'tree') audio.sparkle(7); };
+const link = readLink();
+if (link && !params.has('still')) { director.receive(link); director.frame(0); }
+else if (!params.has('still')) { director.frame(0); director.seek('intro', 0); director.t0 = -9.6; director.frame(0); director.seek('house', 0); }
 document.getElementById('loading').style.opacity = 0;
 
-let last = performance.now(), T = 0;
+let last = performance.now(), T = 0, bellR = null, bellHover = false;
+const bellBtn = document.createElement('button'); bellBtn.type = 'button'; bellBtn.className = 'hit'; document.getElementById('ui').append(bellBtn);
+const bellLabel = () => bellBtn.setAttribute('aria-label', audio.muted ? 'Turn sound on' : 'Turn sound off'); bellLabel();
+bellBtn.addEventListener('click', () => { audio.start(); audio.mute(!audio.muted); bellLabel(); if (!audio.muted) audio.chime(); });
+bellBtn.addEventListener('pointerenter', () => (bellHover = true)); bellBtn.addEventListener('pointerleave', () => (bellHover = false));
 function frame(now, fixed) {
   const dt = fixed === undefined ? Math.min(.1, (now - last) / 1000) : 1 / 30; last = now; T = fixed ?? T + dt; cam.t = T;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
   ctx.fillStyle = '#0A1028'; ctx.fillRect(0, 0, stage.W, stage.H);
   const fx = director.frame(T, dt);
+  bellR = drawBell(T, audio.muted, bellHover);
   post(T, fx.vig ?? .26, fx.bloom ?? .38);
+  if (bellR) { const r = cv.getBoundingClientRect(), k = r.width / stage.W; Object.assign(bellBtn.style, { left: r.left + (bellR.x - bellR.r) * k + 'px', top: r.top + (bellR.y - bellR.r) * k + 'px', width: bellR.r * 2 * k + 'px', height: bellR.r * 2 * k + 'px' }); }
   director.overlay?.(T);
 }
 // still frames for review: ?still=<seconds>&at=<state>
@@ -29,7 +50,7 @@ if (params.has('bench')) { const { warmFlight } = await import('./scenes/flight.
 if (params.has('still')) {
   // review mode: render one moment and expose it as an image (used by the headless capture script)
   const t = +params.get('still'); director.seek(params.get('at') || 'house', t, params); frame(0, t); frame(0, t);
-  const pre = document.createElement('pre'); pre.id = 'shot'; pre.textContent = cv.toDataURL('image/jpeg', .9); pre.hidden = true; document.body.append(pre); document.title = 'ready';
+  const pre = document.createElement('pre'); pre.id = 'shot'; pre.textContent = (params.has('postcard') ? (await import('./finale.js')).makePostcard(cv, params.get('to') || 'santa') : cv).toDataURL('image/jpeg', .9); pre.hidden = true; document.body.append(pre); document.title = 'ready';
 }
 else if (!params.has('auto')) requestAnimationFrame(function loop(n) { frame(n); requestAnimationFrame(loop); });
 // test drive: ?auto=santa|friend plays the whole story with scripted input and leaves snapshots (used by the capture script)
