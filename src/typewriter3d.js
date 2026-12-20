@@ -66,10 +66,9 @@ export function makeTypewriter() {
   const bail = add(new THREE.CylinderGeometry(.012, .012, 1.5, 8), toon(SILVER, { tex: false }), carriage, .004); bail.rotation.z = Math.PI / 2; bail.position.set(0, .14, .13);
   const lever = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.95, .16, 0), new THREE.Vector3(-1.1, .22, .05), new THREE.Vector3(-1.3, .2, .12)]), 12, .02, 8), toon(SILVER, { tex: false }), carriage, .005);
   // paper: a canvas texture we can type onto, bent around the front of the platen
-  const pc = document.createElement('canvas'); pc.width = 512; pc.height = 456; const pg = pc.getContext('2d');
-  const paintPaper = () => { pg.fillStyle = '#F3EAD2'; pg.fillRect(0, 0, 512, 456); for (let i = 0; i < 400; i++) { pg.fillStyle = `rgba(150,120,80,${Math.random() * .05})`; pg.fillRect(Math.random() * 512, Math.random() * 456, 2 + Math.random() * 30, 1 + Math.random() * 3); } };
-  paintPaper();
-  const paperTex = new THREE.CanvasTexture(pc); paperTex.colorSpace = THREE.SRGBColorSpace;
+  // the paper is a long sheet; the visible part above the platen scrolls up as lines are typed
+  const PW = 1024, PH = 3200, VIS = 911; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
+  const paperTex = new THREE.CanvasTexture(pc); paperTex.colorSpace = THREE.SRGBColorSpace; paperTex.repeat.set(1, VIS / PH);
   const pgeo = new THREE.PlaneGeometry(1.18, 1.05); pgeo.translate(0, .52, 0);
   const paper = add(pgeo, new THREE.MeshBasicMaterial({ map: paperTex, color: 0xe8dcc4, side: THREE.DoubleSide }), carriage, .004); paper.position.set(0, .1, -.06); paper.rotation.x = -.18;
 
@@ -91,9 +90,15 @@ export function makeTypewriter() {
   const rim = new THREE.DirectionalLight(0x9db4ff, 1.4); rim.position.set(0, 2, -3); scene.add(rim);
   const key = new THREE.DirectionalLight(0xfff0d8, 1.7); key.position.set(-.6, 3, 2.5); scene.add(key);
 
-  let line = '', y0 = 70;
+  let col = 0, colS = 0, scroll = 0, scrollS = 0, hidden = false;
   const api = {
-    canvas, keys, carriage,
+    canvas, keys, carriage, PW, PH, VIS, paperCanvas: pc,
+    /** redraw the sheet: fn(ctx2d) paints the full PW x PH page; `bottom` = y (px on the sheet) to keep just above the platen; `c` = carriage column */
+    paper(fn, bottom, c) { fn(pg); paperTex.needsUpdate = true; scroll = Math.max(0, Math.min(PH - VIS, bottom - VIS + 80)); col = c; },
+    hit(ch, t) { const k = keys[(ch || ' ').toUpperCase()] || keys[' ']; if (k) k.t = t; },
+    get scroll() { return scrollS; },
+    settle() { scrollS = scroll; colS = col; },
+    showPaper(v) { hidden = !v; paper.visible = v; },
     size(w, h) { if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; },
     view(px, py, pw, tilt = .55) { // centre of the machine at (px, py) in a W x H frame, about pw px wide
       const visW = 2.15 / (pw / W), visH = visW * H / W, d = visH / 2 / Math.tan(cam.fov / 2 * Math.PI / 180);
@@ -101,10 +106,10 @@ export function makeTypewriter() {
       const tgt = new THREE.Vector3(0, .3, 0).addScaledVector(up, (py - H / 2) / H * visH).addScaledVector(right, -(px - W / 2) / W * visW);
       cam.position.copy(tgt).add(new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt)).multiplyScalar(d)); cam.up.copy(up); cam.lookAt(tgt); cam.updateProjectionMatrix();
     },
-    press(ch, t) { const k = keys[ch.toUpperCase()] || keys[' ']; if (k) k.t = t; if (ch === ' ' || k) { line += ch; pg.fillStyle = '#2A2220'; pg.font = '34px "Courier New", monospace'; pg.fillText(line, 36, y0); paperTex.needsUpdate = true; } },
     render(t) {
       for (const k of Object.values(keys)) { const d = t - k.t, p = d >= 0 && d < .16 ? Math.sin(d / .16 * Math.PI) : 0; k.g.position.y = k.y - p * .04; }
-      carriage.position.x = -Math.min(line.length, 30) * .022;
+      colS += (col - colS) * (col < colS - 2 ? .12 : .5); scrollS += (scroll - scrollS) * .25; carriage.position.x = .36 - colS * .021;
+      paperTex.offset.y = 1 - VIS / PH - scrollS / PH;
       renderer.render(scene, cam); return canvas;
     },
   };

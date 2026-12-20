@@ -7,10 +7,10 @@ export function initStage(cv) {
   stage.cv = cv; setCtx(cv.getContext('2d'));
   const fit = () => {
     const w = window.innerWidth, h = window.innerHeight, a = w / h; stage.cssW = w; stage.cssH = h;
-    stage.portrait = a < 1; stage.aspect = a;
+    stage.portrait = a < 1 || (matchMedia('(pointer: coarse)').matches && w < 820); stage.aspect = a;
     // work in a fixed "frame" size whose short side is 1080, matching the screen's shape
-    const short = 1080, long = Math.round(short * Math.min(2.4, Math.max(1.25, stage.portrait ? 1 / a : a)));
-    const fw = stage.portrait ? short : long, fh = stage.portrait ? long : short;
+    const short = 1080, r = Math.min(2.4, Math.max(stage.portrait ? .55 : 1.25, stage.portrait ? 1 / a : a));
+    const fw = stage.portrait ? short : Math.round(short * r), fh = stage.portrait ? Math.round(short * r) : short;
     // keep the pixel count reasonable on big or dense screens
     stage.q = Math.min(1, Math.sqrt(1.7e6 / (fw * fh)), (Math.max(w, h) * Math.min(2, devicePixelRatio || 1)) / Math.max(fw, fh));
     stage.W = Math.round(fw * stage.q); stage.H = Math.round(fh * stage.q); stage.fw = fw; stage.fh = fh;
