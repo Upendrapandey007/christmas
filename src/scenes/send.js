@@ -30,6 +30,16 @@ function panel(src, U, i, x, w, hinge, h3, c, down) {
   g.addColorStop(near, rgba('#2A1608', .25 * (1 - Math.abs(c)))); g.addColorStop(1 - near, rgba('#2A1608', 0)); ctx.fillStyle = g; ctx.fillRect(x, y, w, hh);
 }
 
+/** the sealed envelope in flight, seen from behind: wings, back, wax seal. Returns the two wingtips in world space. */
+export function flyer(x, y, w, r, beat, wo = 1, dt = 0, rate = 1) {
+  const es = w / 339, L = 250 * es, sx = w * .34, sy = -w * .62 * .36; let tips = null;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(r); const tl = wing(-sx, sy, -1, L, wo, beat), tr = wing(sx, sy, 1, L, wo, beat); ctx.restore();
+  const c = Math.cos(r), s = Math.sin(r); tips = [tl.tip, tr.tip].map(([px, py]) => [x + px * c - py * s, y + px * s + py * c]);
+  envelopeBack(x, y, w, r, { open: 0, seal: 1 });
+  if (dt > 0) for (const [px, py] of tips) for (let i = 0; i < 2; i++) if (Math.random() < .7 * rate) spark(px + (Math.random() - .5) * 24 * es, py + (Math.random() - .5) * 24 * es, (Math.random() - .5) * 40, 10 + Math.random() * 40, .9 + Math.random() * .9);
+  return tips;
+}
+
 /**
  * τ seconds into the send. src = the typed sheet canvas, U = rows of it in use, scroll = sheet px at the top of the
  * typewriter's window, kind = 'santa' | 'friend', rest = where the chosen envelope was lying {x, y, w, r}.

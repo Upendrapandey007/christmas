@@ -4,8 +4,8 @@ import { layer, put, wash, box, sky, puffs, ground, dab, R, ramp, mix, rgba } fr
 import { ink, line, dot, glow, text, flame, snowfall } from '../engine/draw.js';
 import { layerAt, stage } from '../engine/stage.js';
 
-const SNOW = ['#222C56', '#33427A', '#4B5F96', '#6E84B6', '#9DB0D6'];
-const PINE = ['#0C1528', '#16243E', '#22385A', '#355274'];
+export const SNOW = ['#222C56', '#33427A', '#4B5F96', '#6E84B6', '#9DB0D6'];
+export const PINE = ['#0C1528', '#16243E', '#22385A', '#355274'];
 const WALL = ['#2A2430', '#3E3340', '#564652', '#6E5A64', '#86707A'];
 const TIMBER = ['#140E16', '#221822', '#33242E'];
 const REDF = ['#2E0E12', '#4E1A1E', '#6E2828', '#8A3A34'];
@@ -15,9 +15,9 @@ export const HX = 1800; // house centre
 export const WIN = { x: 1800, y: 1010, w: 96, h: 116 }; // the gable window that lights up
 export const LANTERN = { x: 1530, y: 1640 };
 
-const wavy = (a, b, c, d = 0) => (x) => a + b * Math.sin(x / c + d) + b * .35 * Math.sin(x / (c * .43) + d * 2.1);
+export const wavy = (a, b, c, d = 0) => (x) => a + b * Math.sin(x / c + d) + b * .35 * Math.sin(x / (c * .43) + d * 2.1);
 
-function pine(x, y, h, pal, snowAmt = 1) {
+export function pine(x, y, h, pal, snowAmt = 1) {
   for (let i = 0; i < 70; i++) { const q = Math.pow(i / 70, .8), w = h * .3 * q + 3, yy = y - h + q * h;
     for (let k = 0; k < 3; k++) { const u = R(-1, 1); dab(x + u * w, yy + Math.abs(u) * h * .05, h * .065 * (.6 + q), ramp(pal, .35 - u * .3 + R(-.12, .12)), 'leaf', u * .5); }
     if (snowAmt && i % 3 === 0) { const u = R(-1, .4); dab(x + u * w, yy - h * .012, h * .045 * (.6 + q), ramp(SNOW, R(.45, .9)), 'dab', u * .4, snowAmt); } }

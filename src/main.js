@@ -25,6 +25,7 @@ function frame(now, fixed) {
   director.overlay?.(T);
 }
 // still frames for review: ?still=<seconds>&at=<state>
+if (params.has('bench')) { const { warmFlight } = await import('./scenes/flight.js'); const { DABS } = await import('./engine/paint.js'); const out = ['house ' + DABS.n]; for (const k of ['santa', 'friend']) { const g = warmFlight(k); let t = DABS.n; while (!g.next().done) { out.push(DABS.n - t); t = DABS.n; } } document.body.dataset.err = 'bench ' + out.join(','); }
 if (params.has('still')) {
   // review mode: render one moment and expose it as an image (used by the headless capture script)
   const t = +params.get('still'); director.seek(params.get('at') || 'house', t, params); frame(0, t); frame(0, t);

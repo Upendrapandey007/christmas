@@ -2,6 +2,7 @@
 import { ctx, setCtx, clamp, lerp, TAU } from './core.js';
 // bounds of the layer being painted (world units); brushes that fill 'everything' use these
 export let BX = 0, BY = 0, BW = 1000, BH = 1000;
+export const DABS = { n: 0 };
 export const INK = '#46302F';
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 // seeded random, reset for every layer so a layer always paints the same way
@@ -29,6 +30,7 @@ function buildMasks() {
   }
 }
 export function dab(x, y, size, col, kind = 'dab', rot = R(-.5, .5), a = 1) {
+  DABS.n++;
   const k = Math.floor(R() * N), key = kind + k + col; let c = tints.get(key);
   if (!c) { c = mk(S, S); const g = c.getContext('2d'); g.drawImage(masks[kind][k], 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, S, S); tints.set(key, c); if (tints.size > 2600) tints.clear(); }
   ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(c, -size, -size, size * 2, size * 2); ctx.restore();
@@ -128,9 +130,9 @@ export function layer(key, [x, y, w, h], fn, o = {}) {
   const res = o.res || 1, c = mk(Math.ceil(w * res), Math.ceil(h * res)), g = c.getContext('2d'), old = ctx;
   g.scale(res, res); g.translate(-x, -y); setCtx(g); [BX, BY, BW, BH] = [x, y, w, h];
   let hh = 7; for (const ch of key) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0; seed(hh % 100000 + 1);
-  try { fn(); } finally { setCtx(old); }
+  let meta; try { meta = fn(); } finally { setCtx(old); }
   const r = o.r ?? 3; if (r) { const out = pass(c, 'kuw', { r: r * res }); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(out, 0, 0); }
-  L = { c, x, y, w, h }; cache.set(key, L); return L;
+  L = { c, x, y, w, h, meta }; cache.set(key, L); return L;
 }
 export const dropLayers = (prefix) => { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) { const c = cache.get(k).c; c.width = c.height = 0; cache.delete(k); } };
 export const put = (L) => ctx.drawImage(L.c, L.x, L.y, L.w, L.h);

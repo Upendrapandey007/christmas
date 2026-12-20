@@ -10,6 +10,7 @@ import { letter, drawSheet, inputField, MAX_BODY, MAX_NAME } from './letter.js';
 import { envelopeFront } from './scenes/envelope.js';
 import { text, ink, glow, line } from './engine/draw.js';
 import { drawSend, S as SEND, clearSparks } from './scenes/send.js';
+import { drawFlight, warmFlight, F as FLY } from './scenes/flight.js';
 
 const P = () => stage.portrait;
 const framings = {
@@ -109,6 +110,7 @@ export const director = {
     this.onReturn?.(); this.field.focus();
   },
   overlay(T) {
+    if (this.wantSnap) { this.wantSnap = false; this.snap ||= document.createElement('canvas'); this.snap.width = stage.W; this.snap.height = stage.H; this.snap.getContext('2d').drawImage(stage.cv, 0, 0); this.snapT = T; }
     this.hover += ((this.hoverT || 0) - this.hover) * .15;
     const house = this.phase === 'house';
     this.lanternBtn.hidden = !house; if (house) { const p = toScreen(LANTERN.x + 50, LANTERN.y, 1.25); place(this.lanternBtn, p.x, p.y, Math.max(90, 200 * p.s * 1000 / 1000), Math.max(110, 260 * p.s)); }
@@ -117,13 +119,18 @@ export const director = {
     this.paperBtn.hidden = this.phase !== 'type'; if (!this.paperBtn.hidden) { const p = toScreen(TYPE_AT.x, TYPE_AT.y - 150); place(this.paperBtn, p.x, p.y, 560 * p.s, 600 * p.s); }
     const r = this.plaqueRect; this.sendBtn.hidden = !r; if (r) { const c = stage.cv.getBoundingClientRect(), k = c.width / stage.W; place(this.sendBtn, c.left + (r.x + r.w / 2) * k, c.top + (r.y + r.h / 2) * k, r.w * k, r.h * k); this.sendBtn.setAttribute('aria-label', letter.step === 'to' ? 'Next' : 'Send it off'); }
   },
-  go(phase) { this.phase = phase; this.t0 = this.now; },
+  go(phase, dissolve) { this.phase = phase; this.t0 = this.now; if (dissolve) this.wantSnap = true; },
+  dissolve(T) { // fade the last frame of the old shot over the new one
+    const a = this.snap && this.snapT !== undefined ? 1 - seg(T - this.snapT, 0, .8) : 0; if (a <= 0) return;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = sio(a); ctx.drawImage(this.snap, 0, 0, stage.W, stage.H); ctx.restore();
+  },
   startSend() { // carriage return and bell, then the sheet comes out
     updateSheet(this.now, ''); TW.paper(() => {}, TW._r.bottom, 0); clearSparks(); this.go('send'); this.onSend?.();
   },
   seek(phase, t, q) {
     this.phase = phase; this.t0 = 0; if (!q) return;
     if (q.has('to')) { letter.to = q.get('to'); letter.toName = q.get('name') || ''; letter.body = q.get('body') || ''; letter.fromName = q.get('from') || ''; letter.step = q.get('step') || 'body'; }
+    if (phase === 'flight') { this.t0 = 0; return; }
     if (phase === 'send') { this.t0 = 0; letter.step = 'done'; updateSheet(0, ''); TW.paper(() => {}, TW._r.bottom, 0); TW.settle(); this.camNow = t < SEND.FLY[0] ? framings.fold() : framings.roomWin(); if (t < 1) this.camNow = framings.type(); return; }
     if (phase !== 'house' && phase !== 'intro') { this.t0 = -5; this.camNow = (phase === 'choose' || phase === 'pick' ? framings.choose : framings.type)(); }
   },
@@ -143,6 +150,11 @@ export const director = {
       drawHouse(T, hs); drawCTA(T, hs);
       if (it > 0) frost(seg(it, T_FROST, T_SWAP));
       return { vig: .3, bloom: .4 };
+    }
+    if (this.phase === 'flight') {
+      if (lt < FLY.OUT && lt + dt * 1.01 >= FLY.OUT) this.wantSnap = true;
+      drawFlight(T, Math.min(lt, FLY.END), letter.to, dt); this.dissolve(T); this.plaqueRect = null;
+      return { vig: .3, bloom: .45 };
     }
     // inside the room
     if (this.phase === 'intro' && lt >= T_DESK) { this.go('choose'); }
@@ -179,6 +191,12 @@ export const director = {
     if (this.phase === 'send') {
       TW.showPaper(pl < SEND.RISE0);
       layerAt(1, () => drawSend(pl, TW.paperCanvas, Math.max(TW._r.bottom + 60, 1100), TW.scroll, letter.to, { ...ENV.rest, w: 170, r: .2 }, dt));
+      if (pl > SEND.END) { this.go('flight', true); clearSparks(); }
+    }
+    // paint the flight ahead of time while the visitor types, a little at a time
+    if ((this.phase === 'type' || this.phase === 'send') && pl > 1.5 && letter.to) {
+      if (this.warmFor !== letter.to) { this.warmFor = letter.to; this.warm = warmFlight(letter.to); this.warmT = 0; }
+      if (this.warm && T - this.warmT > .4) { this.warmT = T; if (this.warm.next().done) this.warm = null; }
     }
     if (this.phase === 'pick' && pl > 1) { this.go('type'); }
     if (this.phase === 'type') {
