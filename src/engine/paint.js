@@ -155,6 +155,6 @@ export function post(t, vig = .22, bloom = .34) {
   const g = tmp.getContext('2d'); g.globalCompositeOperation = 'copy'; g.filter = 'brightness(.92) contrast(1.5) blur(9px)'; g.drawImage(cv, 0, 0, tmp.width, tmp.height); g.filter = 'none';
   ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = bloom; ctx.drawImage(tmp, 0, 0, W, H); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = bloom * .4; ctx.drawImage(tmp, 0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  const o = pass(cv, 'paper', { t: Math.floor(t * 6) % 24, vig }); ctx.drawImage(o, 0, 0); ctx.restore();
+  const o = pass(cv, 'paper', { t: 0, vig }); ctx.drawImage(o, 0, 0); ctx.restore();
 }
 export const kuw = (c, r) => pass(c, 'kuw', { r });

@@ -3,7 +3,7 @@ import { stage, setCam, cam, mixView, toStage, toScreen, layerAt, vhOf } from '.
 import { ctx, setCtx, clamp, seg, sio, eo, eio } from './engine/core.js';
 import { layer, dab, R, ramp, kuw, rgba } from './engine/paint.js';
 
-import { drawHouse, drawCTA, drawTitle, WIN, LANTERN } from './scenes/house.js';
+import { drawHouse, drawCTA, drawTitle, WIN, LHEAD, LS } from './scenes/house.js';
 import { drawRoom, TYPE_AT, ROOM_WIN, CANDLES, TREE, WINDOW_HIT } from './scenes/room.js';
 import { makeTypewriter } from './typewriter3d.js';
 import { letter, drawSheet, inputField, MAX_BODY, MAX_NAME } from './letter.js';
@@ -17,7 +17,7 @@ import { drawEndCard, makePostcard, savePostcard, magicLink, copyLink, shareLink
 
 const P = () => stage.portrait;
 const framings = {
-  house: () => (P() ? { cx: 1760, cy: 1260, vw: 1120 } : { cx: 1800, cy: 1180, vw: 2500 }),
+  house: () => (P() ? (() => { const vw = clamp(2500 * stage.W / stage.H, 1180, 1480); return { cx: 1790, cy: Math.min(1400, 2200 - vw * stage.H / stage.W / 2), vw }; })() : { cx: 1800, cy: 1180, vw: 2500 }),
   window: () => (P() ? { cx: WIN.x, cy: WIN.y, vw: 300 } : { cx: WIN.x, cy: WIN.y, vw: 520 }),
   roomWin: () => (P() ? { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 560 } : { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 40, vw: 900 }),
   room: () => (P() ? { cx: 1200, cy: 900, vw: 1120 } : { cx: 1200, cy: 700, vw: 2500 }),
@@ -114,7 +114,7 @@ export const director = {
     if (this.wantSnap) { this.wantSnap = false; this.snap ||= document.createElement('canvas'); this.snap.width = stage.W; this.snap.height = stage.H; this.snap.getContext('2d').drawImage(stage.cv, 0, 0); this.snapT = T; }
     this.hover += ((this.hoverT || 0) - this.hover) * .15;
     const house = this.phase === 'house';
-    this.lanternBtn.hidden = !house; if (house) { const p = toScreen(LANTERN.x + 50, LANTERN.y, 1.25); place(this.lanternBtn, p.x, p.y, Math.max(90, 200 * p.s * 1000 / 1000), Math.max(110, 260 * p.s)); }
+    this.lanternBtn.hidden = !house; if (house) { const p = toScreen(LHEAD.x, LHEAD.y, 1.25); place(this.lanternBtn, p.x, p.y, Math.max(90, 200 * LS * p.s), Math.max(110, 260 * LS * p.s)); }
     const lt = T - this.t0; this.skipBtn.hidden = !(this.phase === 'intro' && lt > 1 && lt < T_DESK - 1.5);
     for (const kind of ['santa', 'friend']) { const b = this.envBtn[kind]; b.hidden = this.phase !== 'choose'; if (!b.hidden) { const p = toScreen(ENV[kind].x, ENV[kind].y); place(b, p.x, p.y, 280 * p.s, 200 * p.s); } }
     this.paperBtn.hidden = this.phase !== 'type'; if (!this.paperBtn.hidden) { const p = toScreen(TYPE_AT.x, TYPE_AT.y - 150); place(this.paperBtn, p.x, p.y, 560 * p.s, 600 * p.s); }
@@ -231,7 +231,7 @@ export const director = {
       cam.cur = { cx: WIN.x + (B.cx - WIN.x) * k, cy: WIN.y + (B.cy - WIN.y) * k, vw };
       const hs = {
         lit: it < 0 ? 0 : seg(it, .3, 1.3) * (it < 1.3 ? (.75 + .25 * Math.sin(it * 40)) : 1),
-        lights: it < 0 ? 0 : seg(it, .9, 3),
+        lights: it < 0 ? eo(seg(T, .4, 2.4)) : 1,
         title: it < 0 ? eo(seg(T, .2, 2.2)) : 1 - seg(it, .3, 1.5),
         cta: it < 0 ? eo(seg(T, 1.2, 3)) : 1, lantern: it < 0 ? this.hover : 1, ctaOut: it < 0 ? 0 : seg(it, 0, .8),
         open: it < 0 ? 0 : eio(seg(it, ...T_OPEN)), insideA: it < 0 ? 0 : seg(it, T_OPEN[0] - .4, T_OPEN[1]),
@@ -241,8 +241,8 @@ export const director = {
         const view = { ...R0, vw: R0.vw * (1 + (sEnd - 1) * Math.pow(p, 3)) }, img = this.roomShot(T, view);
         hs.inside = (x, y, w, h) => { const cw = w / h > W / H ? w : h * W / H, ch = cw * H / W; ctx.drawImage(img, x + w / 2 - cw / 2, y + h / 2 - ch / 2, cw, ch); };
       }
-      drawHouse(T, hs); drawCTA(T, hs); drawTitle(hs);
-      return { vig: .3, bloom: .4 };
+      drawHouse(T, hs); drawCTA(T, hs); drawTitle(T, hs);
+      return { vig: .16, bloom: .4 };
     }
     if (this.phase === 'flight') {
       if (lt < FLY.OUT && lt + dt * 1.01 >= FLY.OUT) this.wantSnap = true;

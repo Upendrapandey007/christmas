@@ -73,8 +73,9 @@ export function drawEndCard(T, a, title, sub, items, focus) {
   const g = ctx.createLinearGradient(0, y, 0, y + ch); g.addColorStop(0, '#F4E8CC'); g.addColorStop(1, '#E2CEA2'); ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(x + 20 * u, y); for (let i = 0; i <= 20; i++) ctx.lineTo(x + 20 * u + (cw - 40 * u) * i / 20, y + Math.sin(i * 2.3) * 3 * u); ctx.lineTo(x + cw, y + 30 * u); ctx.lineTo(x + cw - 8 * u, y + ch); ctx.lineTo(x + 6 * u, y + ch - 4 * u); ctx.lineTo(x, y + 26 * u); ctx.closePath(); ctx.fill();
   ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(122,90,48,.55)'; ctx.lineWidth = 2.5 * u; ctx.stroke();
-  text(title, W / 2, y + 62 * u, (P ? 46 : 48) * u, { color: '#3A2412' });
-  if (sub) text(sub, W / 2, y + 112 * u, 30 * u, { face: 'fellit', color: 'rgba(58,36,18,.8)' });
+  const fit = (str, f, face) => { ctx.font = `${f}px ${face}`; const w = ctx.measureText(str).width; return Math.min(f, f * (cw - 70 * u) / w); };
+  text(title, W / 2, y + 62 * u, fit(title, (P ? 46 : 48) * u, 'Fell'), { color: '#3A2412' });
+  if (sub) text(sub, W / 2, y + 112 * u, fit(sub, 30 * u, 'FellIt'), { face: 'fellit', color: 'rgba(58,36,18,.8)' });
   const rects = []; const x0 = W / 2 - (n - 1) * gap / 2, sy = y + 228 * u;
   items.forEach((it, i) => { const sx = x0 + i * gap, hov = focus === it.id, s = (hov ? 1.08 : 1) * (1 + .03 * Math.sin(T * 2.5 + i)), r = 62 * u * s;
     // a wax seal: wobbly rim, domed face, a little emblem
