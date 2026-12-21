@@ -60,14 +60,14 @@ export function makeTypewriter() {
 
   // carriage: rail, platen, knobs, paper, lever, bail
   const carriage = new THREE.Group(); body.add(carriage); carriage.position.set(0, .66, -.82);
-  add(new THREE.BoxGeometry(2.0, .08, .16), teal, carriage).position.set(0, -.06, .02);
-  const platen = add(new THREE.CylinderGeometry(.12, .12, 1.72, 32), toon(BLACK, { spread: 14 }), carriage); platen.rotation.z = Math.PI / 2; platen.position.set(0, .08, 0);
-  for (const sx of [-1, 1]) { const k = add(new THREE.CylinderGeometry(.1, .1, .1, 24), toon(0x111111, { tex: false }), carriage); k.rotation.z = Math.PI / 2; k.position.set(sx * .93, .08, 0); }
-  const bail = add(new THREE.CylinderGeometry(.012, .012, 1.5, 8), toon(SILVER, { tex: false }), carriage, .004); bail.rotation.z = Math.PI / 2; bail.position.set(0, .14, .13);
-  const lever = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.95, .16, 0), new THREE.Vector3(-1.1, .22, .05), new THREE.Vector3(-1.3, .2, .12)]), 12, .02, 8), toon(SILVER, { tex: false }), carriage, .005);
+  add(new THREE.BoxGeometry(2.4, .08, .16), teal, carriage).position.set(0, -.06, .02);
+  const platen = add(new THREE.CylinderGeometry(.12, .12, 2.12, 32), toon(BLACK, { spread: 14 }), carriage); platen.rotation.z = Math.PI / 2; platen.position.set(0, .08, 0);
+  for (const sx of [-1, 1]) { const k = add(new THREE.CylinderGeometry(.1, .1, .1, 24), toon(0x111111, { tex: false }), carriage); k.rotation.z = Math.PI / 2; k.position.set(sx * 1.13, .08, 0); }
+  const bail = add(new THREE.CylinderGeometry(.012, .012, 1.9, 8), toon(SILVER, { tex: false }), carriage, .004); bail.rotation.z = Math.PI / 2; bail.position.set(0, .14, .13);
+  const lever = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-1.15, .16, 0), new THREE.Vector3(-1.3, .22, .05), new THREE.Vector3(-1.5, .2, .12)]), 12, .02, 8), toon(SILVER, { tex: false }), carriage, .005);
   // paper: a canvas texture we can type onto, bent around the front of the platen
   // the paper is a long sheet; the visible part above the platen scrolls up as lines are typed
-  const PW = 768, PH = 4096, VIS = 686, PAPER_W = 1.5; /* texture kept within 4096 for older phones */ const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
+  const PW = 1024, PH = 4096, VIS = 704, PAPER_W = 1.95; /* texture kept within 4096 for older phones */ const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
   const paperTex = new THREE.CanvasTexture(pc); paperTex.colorSpace = THREE.SRGBColorSpace; paperTex.repeat.set(1, VIS / PH);
   const pgeo = new THREE.PlaneGeometry(PAPER_W, PAPER_W * VIS / PW); pgeo.translate(0, PAPER_W * VIS / PW / 2, 0);
   const paper = add(pgeo, new THREE.MeshBasicMaterial({ map: paperTex, color: 0xe8dcc4, side: THREE.DoubleSide }), carriage, .004); paper.position.set(0, .1, -.06); paper.rotation.x = -.18;
@@ -108,7 +108,7 @@ export function makeTypewriter() {
     },
     render(t) {
       for (const k of Object.values(keys)) { const d = t - k.t, p = d >= 0 && d < .16 ? Math.sin(d / .16 * Math.PI) : 0; k.g.position.y = k.y - p * .04; }
-      colS += (col - colS) * (col < colS - .1 ? .12 : .5); scrollS += (scroll - scrollS) * .25; carriage.position.x = (colS - .5) * -PAPER_W * .8;
+      colS += (col - colS) * (col < colS - .1 ? .12 : .5); scrollS += (scroll - scrollS) * .25; carriage.position.x = (colS - .5) * -PAPER_W * .6;
       paperTex.offset.y = 1 - VIS / PH - scrollS / PH;
       renderer.render(scene, cam); return canvas;
     },

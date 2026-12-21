@@ -1,6 +1,6 @@
 // The letter itself: what the visitor types, how it is laid out on the sheet, and the hidden field that
 // collects keystrokes (so phone keyboards, autocorrect, paste and backspace all work).
-export const MAX_BODY = 600, MAX_NAME = 24, COLS = 16;
+export const MAX_BODY = 600, MAX_NAME = 24, COLS = 21;
 export const letter = { to: 'santa', toName: '', fromName: '', body: '', step: 'to' };
 
 /** word-wrap text to COLS columns, keeping the visitor's own line breaks */
@@ -30,7 +30,7 @@ export function layout(L = letter) {
   return { lines, row: lines.length - 1, col: last.length };
 }
 export function drawSheet(g, PW, PH, L = letter, prompt) {
-  // everything scales with the sheet: 16 columns of Special Elite (advance .623 em) between margins
+  // everything scales with the sheet: 21 columns of Special Elite (advance .623 em) between margins
   const X0 = PW * .06, CW = (PW - 2 * X0) / COLS, FS = CW / .623, LH = FS * 1.42, Y0 = FS * 2;
   g.fillStyle = '#F3EAD2'; g.fillRect(0, 0, PW, PH);
   let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
