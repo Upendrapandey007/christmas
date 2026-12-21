@@ -67,9 +67,9 @@ export function makeTypewriter() {
   const lever = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.95, .16, 0), new THREE.Vector3(-1.1, .22, .05), new THREE.Vector3(-1.3, .2, .12)]), 12, .02, 8), toon(SILVER, { tex: false }), carriage, .005);
   // paper: a canvas texture we can type onto, bent around the front of the platen
   // the paper is a long sheet; the visible part above the platen scrolls up as lines are typed
-  const PW = 1024, PH = 4600, VIS = 911; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
+  const PW = 768, PH = 4096, VIS = 686, PAPER_W = 1.5; /* texture kept within 4096 for older phones */ const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
   const paperTex = new THREE.CanvasTexture(pc); paperTex.colorSpace = THREE.SRGBColorSpace; paperTex.repeat.set(1, VIS / PH);
-  const pgeo = new THREE.PlaneGeometry(1.18, 1.05); pgeo.translate(0, .52, 0);
+  const pgeo = new THREE.PlaneGeometry(PAPER_W, PAPER_W * VIS / PW); pgeo.translate(0, PAPER_W * VIS / PW / 2, 0);
   const paper = add(pgeo, new THREE.MeshBasicMaterial({ map: paperTex, color: 0xe8dcc4, side: THREE.DoubleSide }), carriage, .004); paper.position.set(0, .1, -.06); paper.rotation.x = -.18;
 
   // keys: terraced rows, back rows higher, each a stem + a thick cap with its letter
@@ -108,7 +108,7 @@ export function makeTypewriter() {
     },
     render(t) {
       for (const k of Object.values(keys)) { const d = t - k.t, p = d >= 0 && d < .16 ? Math.sin(d / .16 * Math.PI) : 0; k.g.position.y = k.y - p * .04; }
-      colS += (col - colS) * (col < colS - 2 ? .12 : .5); scrollS += (scroll - scrollS) * .25; carriage.position.x = .36 - colS * .021;
+      colS += (col - colS) * (col < colS - .1 ? .12 : .5); scrollS += (scroll - scrollS) * .25; carriage.position.x = (colS - .5) * -PAPER_W * .8;
       paperTex.offset.y = 1 - VIS / PH - scrollS / PH;
       renderer.render(scene, cam); return canvas;
     },

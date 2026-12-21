@@ -24,7 +24,7 @@ const framings = {
   desk: () => (P() ? { cx: 1200, cy: 1010, vw: 860 } : { cx: 1200, cy: 900, vw: 2250 }),
   choose: () => (P() ? { cx: 1200, cy: 1060, vw: 860 } : { cx: 1200, cy: 1020, vw: 2250 }),
   fold: () => (P() ? { cx: 1200, cy: 660, vw: 760 } : { cx: 1200, cy: 700, vw: 1900 }),
-  type: () => (stage.kb ? { cx: 1200, cy: 935, vw: 430 } : P() ? { cx: 1200, cy: 990, vw: 540 } : { cx: 1200, cy: 940, vw: 1550 }),
+  type: () => (stage.kb ? { cx: 1200, cy: 900, vw: 560 } : P() ? { cx: 1200, cy: 960, vw: 660 } : { cx: 1200, cy: 900, vw: 2250 }),
 };
 // intro timeline (seconds after the lantern is tapped)
 const T_PUSH = 1.4, T_OPEN = [2.4, 3.8], T_SWAP = 7.0, T_DESK = 11.6;
@@ -38,7 +38,7 @@ const PROMPT = 'Who is it for?';
 let sheetKey = '';
 function updateSheet(T, prompt) {
   const k = JSON.stringify([letter, prompt]); if (k === sheetKey) return; sheetKey = k;
-  TW.paper((g) => { const r = drawSheet(g, TW.PW, TW.PH, letter, prompt); TW._r = r; }, 0, 0); TW.paper(() => {}, TW._r.bottom, TW._r.col);
+  TW.paper((g) => { const r = drawSheet(g, TW.PW, TW.PH, letter, prompt); TW._r = r; }, 0, 0); TW.paper(() => {}, TW._r.bottom, TW._r.fx);
 }
 function plaque(T, label, sub, on) { // brass plate in the top-right corner, in screen space
   const u = Math.min(stage.W, stage.H) / 1080, w = 300 * u, h = 112 * u, x = stage.W - w - 34 * u, y = 34 * u + (stage.portrait ? 30 * u : 0);
@@ -156,7 +156,7 @@ export const director = {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.strokeStyle = '#FFE0A0'; ctx.lineWidth = 6 * u; ctx.shadowColor = '#FFB050'; ctx.shadowBlur = 30 * u;
     ctx.beginPath(); ctx.roundRect(p.x - w / 2, p.y - h / 2, w, h, 40 * p.s); ctx.stroke(); ctx.restore();
     const msg = !focused && coarse ? 'Tap the typewriter to write' : { to: "Type your friend's name", body: 'Start typing your letter', from: 'Sign your name' }[letter.step];
-    this.banner(T, msg, this.hintA);
+    this.banner(T, msg, this.hintA, !stage.portrait); // on wide screens the ribbon sits at the top, clear of the keys
   },
   banner(T, msg, a, top) { // a painted ribbon of words near the bottom (or top) of the screen
     if (!msg || a <= 0) return; const u = Math.min(stage.W, stage.H) / 1080, W = stage.W, y = top ? (stage.portrait ? 150 : 90) * u : stage.H - (stage.kb ? 60 : 110) * u;
@@ -254,7 +254,7 @@ export const director = {
       return { vig: .3, bloom: .45 };
     }
     if (this.phase === 'arrive' || this.phase === 'receive') {
-      const U = Math.max(TW._r.bottom + 60, 1100), τ = Math.min(lt, 120); let endAt;
+      const U = Math.max(TW._r.bottom + TW.PW * .06, TW.PW * 1.07), τ = Math.min(lt, 120); let endAt;
       if (this.phase === 'arrive' && letter.to === 'santa') {
         const v = workshopView(τ, U, TW.PW, vhOf); cam.base = v.from || v; cam.sway = .5; cam.cur = v.from ? mixView(v.from, v, v.mix) : v; endAt = WS.END; this.lift(τ - endAt);
         drawWorkshop(T, τ, TW.paperCanvas, U, dt);
@@ -307,7 +307,7 @@ export const director = {
     });
     if (this.phase === 'send') {
       TW.showPaper(pl < SEND.RISE0);
-      layerAt(1, () => drawSend(pl, TW.paperCanvas, Math.max(TW._r.bottom + 60, 1100), TW.scroll, letter.to, { ...ENV.rest, w: 170, r: .2 }, dt));
+      layerAt(1, () => drawSend(pl, TW.paperCanvas, Math.max(TW._r.bottom + TW.PW * .06, TW.PW * 1.07), TW.scroll, letter.to, { ...ENV.rest, w: 170, r: .2 }, dt));
       this.cues(pl, [[.05, (a) => a.carriage()], [SEND.RISE0, (a) => a.paper(1)], [SEND.F1[0], (a) => a.paper(.6)], [SEND.F2[0], (a) => a.paper(.6)], [SEND.ENV[0], (a) => a.flap()], [SEND.IN[0], (a) => a.paper(.5)], [SEND.FLAP[0], (a) => a.paper(.3)],
         [SEND.SEAL[0] + .15, (a) => a.thump(70, .9)], [SEND.LIFT[0], (a) => a.sparkle(3)], [SEND.WING[0], (a) => { a.chime(); a.sparkle(6); }], [SEND.FLY[0] + 1.9, (a) => a.sparkle(8)]]);
       this.every(pl, SEND.WING[0] + .6, SEND.FLY[1], .42, (a) => a.flap());
