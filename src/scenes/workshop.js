@@ -200,11 +200,11 @@ const P = () => stage.portrait;
 /** camera for the scene at τ: wide on the room, then close on the letter (panning down a long one), then over to the board */
 export function workshopView(τ, U, srcW, vhOf) {
   const wide = P() ? { cx: 1150, cy: 980, vw: 1300 } : { cx: 1200, cy: 860, vw: 2300 };
-  const lh = LET.w * U / srcW, top = LET.bottom - lh, vw = P() ? 470 : 1150, vh = vhOf(vw);
+  const lh = LET.w * U / srcW, top = LET.bottom - lh, vw = P() ? 470 : 1500, vh = vhOf(vw);
   const y0 = top + Math.min(lh, vh * .9) / 2 - (P() ? 0 : 20), y1 = Math.max(y0, top + lh - vh * .45 + 40);
   const u = sio(seg(τ, WS.READ[0] + .6, WS.STAMP[0] - .2));
   const read = { cx: LET.x - (P() ? 0 : 80), cy: lerp(y0, y1, u), vw };
-  const board = P() ? { cx: 1880, cy: 820, vw: 980 } : { cx: 1560, cy: 800, vw: 2000 };
+  const board = P() ? { cx: 1880, cy: 820, vw: 980 } : { cx: 1500, cy: 800, vw: 2300 };
   if (τ < WS.OPEN[0]) return wide;
   if (τ < WS.PIN[0] + .2) return { ...read, mix: sio(seg(τ, WS.OPEN[0], WS.UNF[1])) , from: wide };
   return { ...board, mix: sio(seg(τ, WS.PIN[0] + .2, WS.PIN[1] + .6)), from: read };

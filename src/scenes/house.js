@@ -278,7 +278,7 @@ export function drawHouse(t, s) {
 }
 
 /** the moon (placed per screen shape so phones see it too) and, now and then, a sleigh crossing in front of it */
-export const MOON = () => (stage.portrait ? { x: 2160, y: 330 } : { x: 2650, y: 560 });
+export const MOON = () => (stage.portrait ? { x: 2160, y: 330 } : { x: 2930, y: 470 });
 function moon(t) {
   const { x, y } = MOON(); glow(x, y, 330, '#A8BCEC', .35); glow(x, y, 120, '#F6F0D8', .4);
   dot(x, y, 66, '#F4EED8'); dot(x - 10, y - 8, 60, '#FBF8EC'); for (let i = 0; i < 7; i++) dot(x - 20 + hash(i, 5) * 50, y - 14 + hash(i, 6) * 46, 6 + hash(i, 7) * 9, rgba('#D8D2BC', .55));

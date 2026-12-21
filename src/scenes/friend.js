@@ -66,7 +66,7 @@ export function readRect(U, srcW) {
 }
 /** camera for the delivery: a little wide at first to see the flight in, then closer on the sill */
 export function friendView(τ, mode, read) {
-  const P = stage.portrait, wide = P ? { cx: 1200, cy: 900, vw: 1250 } : { cx: 1200, cy: 860, vw: 2400 }, sill = P ? { cx: 1200, cy: 1020, vw: 900 } : { cx: 1200, cy: 940, vw: 1700 };
+  const P = stage.portrait, wide = P ? { cx: 1200, cy: 900, vw: 1250 } : { cx: 1200, cy: 860, vw: 2400 }, sill = P ? { cx: 1200, cy: 1020, vw: 900 } : { cx: 1200, cy: 900, vw: 2200 };
   const v = { from: wide, ...sill, mix: sio(seg(τ, 2.4, 5.6)) };
   if (read) { const r = { cx: 1200, cy: read.cy - (P ? 0 : 0), vw: read.vw }; return { from: v.mix >= 1 ? sill : wide, ...r, mix: sio(seg(read.t, .2, 1.8)) }; }
   return v;

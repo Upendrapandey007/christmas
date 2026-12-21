@@ -17,14 +17,14 @@ import { drawEndCard, makePostcard, savePostcard, magicLink, copyLink, shareLink
 
 const P = () => stage.portrait;
 const framings = {
-  house: () => (P() ? (() => { const vw = clamp(2500 * stage.W / stage.H, 1180, 1480); return { cx: 1790, cy: Math.min(1400, 2200 - vw * stage.H / stage.W / 2), vw }; })() : { cx: 1800, cy: 1180, vw: 2500 }),
+  house: () => (P() ? (() => { const vw = clamp(2500 * stage.W / stage.H, 1180, 1480); return { cx: 1790, cy: Math.min(1400, 2200 - vw * stage.H / stage.W / 2), vw }; })() : { cx: 1800, cy: 1160, vw: 2900 }),
   window: () => (P() ? { cx: WIN.x, cy: WIN.y, vw: 300 } : { cx: WIN.x, cy: WIN.y, vw: 520 }),
-  roomWin: () => (P() ? { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 560 } : { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 40, vw: 900 }),
+  roomWin: () => (P() ? { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 560 } : { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 1500 }),
   room: () => (P() ? { cx: 1200, cy: 900, vw: 1120 } : { cx: 1200, cy: 700, vw: 2500 }),
-  desk: () => (P() ? { cx: 1200, cy: 1010, vw: 860 } : { cx: 1200, cy: 960, vw: 1650 }),
-  choose: () => (P() ? { cx: 1200, cy: 1060, vw: 860 } : { cx: 1200, cy: 1190, vw: 1650 }),
-  fold: () => (P() ? { cx: 1200, cy: 660, vw: 760 } : { cx: 1200, cy: 650, vw: 1350 }),
-  type: () => (stage.kb ? { cx: 1200, cy: 935, vw: 430 } : P() ? { cx: 1200, cy: 990, vw: 540 } : { cx: 1200, cy: 980, vw: 1000 }),
+  desk: () => (P() ? { cx: 1200, cy: 1010, vw: 860 } : { cx: 1200, cy: 900, vw: 2250 }),
+  choose: () => (P() ? { cx: 1200, cy: 1060, vw: 860 } : { cx: 1200, cy: 1020, vw: 2250 }),
+  fold: () => (P() ? { cx: 1200, cy: 660, vw: 760 } : { cx: 1200, cy: 700, vw: 1900 }),
+  type: () => (stage.kb ? { cx: 1200, cy: 935, vw: 430 } : P() ? { cx: 1200, cy: 990, vw: 540 } : { cx: 1200, cy: 940, vw: 1550 }),
 };
 // intro timeline (seconds after the lantern is tapped)
 const T_PUSH = 1.4, T_OPEN = [2.4, 3.8], T_SWAP = 7.0, T_DESK = 11.6;
