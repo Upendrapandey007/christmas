@@ -65,18 +65,18 @@ export async function shareLink(url, name) {
 
 // ---------- the painted end card ----------
 /** draw the card (screen space). items: [{ label, id }]. Returns the seal rects so real buttons can sit on them. */
-export function drawEndCard(T, a, title, sub, items, focus) {
+export function drawEndCard(T, a, title, sub, items, focus, side = false) { // side: card stands on the right half, beside a letter being read
   if (a <= 0) return []; const u = Math.min(stage.W, stage.H) / 1080, W = stage.W, H = stage.H, P = stage.portrait;
-  const n = items.length, gap = (P ? 230 : 250) * u, cw = Math.min(W - 60 * u, Math.max(n * gap + 80 * u, (P ? 900 : 1100) * u)), ch = 360 * u, x = (W - cw) / 2, y = H - ch - 40 * u + (1 - eo(a)) * 120 * u;
+  const n = items.length, gap = (P ? 230 : 250) * u, cw = Math.min(side ? W * .42 : W - 60 * u, Math.max(n * gap + 80 * u, (P ? 900 : 1100) * u)), ch = 360 * u, x = side ? W * .55 + (W * .42 - Math.min(cw, W * .42)) / 2 : (W - cw) / 2, y = side ? (H - ch) / 2 : H - ch - 40 * u + (1 - eo(a)) * 120 * u;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = clamp(a);
   ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 30 * u; ctx.shadowOffsetY = 10 * u;
   const g = ctx.createLinearGradient(0, y, 0, y + ch); g.addColorStop(0, '#F4E8CC'); g.addColorStop(1, '#E2CEA2'); ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(x + 20 * u, y); for (let i = 0; i <= 20; i++) ctx.lineTo(x + 20 * u + (cw - 40 * u) * i / 20, y + Math.sin(i * 2.3) * 3 * u); ctx.lineTo(x + cw, y + 30 * u); ctx.lineTo(x + cw - 8 * u, y + ch); ctx.lineTo(x + 6 * u, y + ch - 4 * u); ctx.lineTo(x, y + 26 * u); ctx.closePath(); ctx.fill();
   ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(122,90,48,.55)'; ctx.lineWidth = 2.5 * u; ctx.stroke();
   const fit = (str, f, face) => { ctx.font = `${f}px ${face}`; const w = ctx.measureText(str).width; return Math.min(f, f * (cw - 70 * u) / w); };
-  text(title, W / 2, y + 62 * u, fit(title, (P ? 46 : 48) * u, 'Fell'), { color: '#3A2412' });
-  if (sub) text(sub, W / 2, y + 112 * u, fit(sub, 30 * u, 'FellIt'), { face: 'fellit', color: 'rgba(58,36,18,.8)' });
-  const rects = []; const x0 = W / 2 - (n - 1) * gap / 2, sy = y + 228 * u;
+  text(title, (x + cw / 2), y + 62 * u, fit(title, (P ? 46 : 48) * u, 'Fell'), { color: '#3A2412' });
+  if (sub) text(sub, (x + cw / 2), y + 112 * u, fit(sub, 30 * u, 'FellIt'), { face: 'fellit', color: 'rgba(58,36,18,.8)' });
+  const rects = []; const x0 = (x + cw / 2) - (n - 1) * gap / 2, sy = y + 228 * u;
   items.forEach((it, i) => { const sx = x0 + i * gap, hov = focus === it.id, s = (hov ? 1.08 : 1) * (1 + .03 * Math.sin(T * 2.5 + i)), r = 62 * u * s;
     // a wax seal: wobbly rim, domed face, a little emblem
     ctx.save(); ctx.translate(sx, sy); ctx.fillStyle = it.color || '#9E2420';

@@ -184,7 +184,7 @@ export const director = {
     if (a <= 0) { this.endRects = []; return; }
     const title = this.phase === 'receive' ? `With love, from ${letter.fromName || 'a friend'}` : letter.to === 'santa' ? "Your letter is on Santa's board" : `Your letter is waiting on ${letter.toName || 'their'}'s windowsill`;
     const sub = this.phase === 'receive' ? 'Keep it, or write a letter back.' : letter.to === 'santa' ? 'Stamped and received at the North Pole.' : 'Send them the magic link so they can open it.';
-    this.endRects = drawEndCard(T, a, title, sub, this.endItems(), this.endHover);
+    this.endRects = drawEndCard(T, a, title, sub, this.endItems(), this.endHover, this.phase === 'receive' && !stage.portrait);
     if (this.toast && T - this.toast.t < 2.4) this.banner(T, this.toast.msg, Math.min(1, (2.4 - (T - this.toast.t)) * 2), true);
   },
   async endAction(id) {
@@ -268,12 +268,17 @@ export const director = {
       } else {
         const recv = this.phase === 'receive', ot = this.openT0 != null ? T - this.openT0 : null, rr = readRect(U, TW.PW);
         const v = friendView(τ, recv, ot != null ? { t: ot, cy: rr.cy, vw: rr.vw } : null); cam.base = v.from; cam.sway = .5; cam.cur = mixView(v.from, v, v.mix); if (!recv) this.lift(τ - FT.END);
+        if (recv && ot != null) { // once the reply card rises, step back so the whole letter sits above it
+          const e = ot - (4.5 + letter.body.length / 30), k = sio(seg(e, -.4, 1.2));
+          if (k > 0 && !stage.portrait) cam.cur = mixView(cam.cur, { ...cam.cur, cx: 1200 + cam.cur.vw * .24 }, k); // wide screens: the letter slides left, the card stands to its right
+          else if (k > 0) { const vh0 = vhOf(cam.cur.vw), vh1 = Math.max(vh0, rr.h / .52), vw1 = vh1 * stage.W / stage.H, cy1 = rr.top - vh1 * .05 + vh1 / 2;
+            cam.cur = mixView(cam.cur, { cx: cam.cur.cx, cy: cy1, vw: vw1 }, k); } }
         const ready = recv && ot == null && τ > FT.TURN[1];
         const r = drawFriendWindow(T, τ, { name: letter.toName, from: letter.fromName, src: TW.paperCanvas, U, openT: ot, dt, hint: ready });
         this.envRect = ready ? r.env : null;
         this.cues(τ, [[.4, (a) => a.sparkle(5)], [FT.IN[1], (a) => a.thump(180, .3)], [FT.TURN[0] + .3, (a) => a.sparkle(5)]]); if (ot != null && ot < .1 && !this._opened) { this._opened = true; this.sfx?.thump(220, .4); this.sfx?.paper(.8); setTimeout(() => this.sfx?.paper(.6), 1500); }
         if (recv && τ > .4 && ot == null) this.banner(T, ready ? 'Tap the envelope to open it' : `A letter has arrived for ${letter.toName || 'you'}`, eo(seg(τ, .4, 1.2)), true);
-        endAt = recv ? (ot != null ? τ - ot + 4 + letter.body.length / 45 : 1e9) : FT.END;
+        endAt = recv ? (ot != null ? τ - ot + 4.5 + letter.body.length / 30 : 1e9) : FT.END;
       }
       this.dissolve(T); this.plaqueRect = null;
       this.endCard(T, τ - endAt);
