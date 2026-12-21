@@ -12,3 +12,5 @@ body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #ui .ink { color: #F2E6C8; font: 22px 'FellIt', Georgia, serif; right: 22px; bottom: max(20px, env(safe-area-inset-bottom)); left: auto; top: auto; padding: 10px 14px; text-shadow: 0 1px 8px rgba(0,0,0,.8); opacity: .8; }
 #ui .ink:hover { opacity: 1; }
+#ui .obj { z-index: 1; }
+#ui .top { z-index: 10; }

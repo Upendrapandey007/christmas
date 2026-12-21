@@ -1,7 +1,7 @@
 // The story's running order: which scene is on screen, its timeline, and the camera.
 import { stage, setCam, cam, mixView, toStage, toScreen, layerAt, vhOf } from './engine/stage.js';
 import { ctx, setCtx, clamp, seg, sio, eo, eio } from './engine/core.js';
-import { layer, dab, R, ramp, kuw, rgba } from './engine/paint.js';
+import { layer, dab, R, ramp, kuw, rgba, mix } from './engine/paint.js';
 
 import { drawHouse, drawCTA, drawTitle, WIN, LHEAD, LS } from './scenes/house.js';
 import { drawRoom, TYPE_AT, ROOM_WIN, CANDLES, TREE, WINDOW_HIT } from './scenes/room.js';
@@ -40,16 +40,19 @@ function updateSheet(T, prompt) {
   const k = JSON.stringify([letter, prompt]); if (k === sheetKey) return; sheetKey = k;
   TW.paper((g) => { const r = drawSheet(g, TW.PW, TW.PH, letter, prompt); TW._r = r; }, 0, 0); TW.paper(() => {}, TW._r.bottom, TW._r.fx);
 }
-function plaque(T, label, sub, on) { // brass plate in the top-right corner, in screen space
-  const u = Math.min(stage.W, stage.H) / 1080, w = 300 * u, h = 112 * u, x = stage.W - w - 34 * u, y = 34 * u + (stage.portrait ? 30 * u : 0);
+function plaque(T, label, sub, on, st = {}) { // brass plate in the top-right corner, in screen space; st: hover, press (0..1), ready, flash (0..1)
+  const u = Math.min(stage.W, stage.H) / 1080, w = 320 * u, h = 118 * u, x0 = stage.W - w - 34 * u, y0 = 34 * u + (stage.portrait ? 30 * u : 0);
+  const hv = st.hover || 0, pr = st.press || 0, k = 1 + .04 * hv - .05 * pr, dim = st.ready === false ? .55 : 1;
+  const x = x0 + w / 2 - w * k / 2, y = y0 + h / 2 - h * k / 2 + 4 * u * pr - 3 * u * hv, W2 = w * k, H2 = h * k;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = on;
-  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 18 * u; ctx.shadowOffsetY = 6 * u;
-  const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#E8C878'); g.addColorStop(.5, '#B8903E'); g.addColorStop(1, '#8A6626');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, 16 * u); ctx.fill(); ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = '#5A3E14'; ctx.lineWidth = 3 * u; ctx.stroke(); ctx.strokeStyle = 'rgba(255,240,200,.5)'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.roundRect(x + 7 * u, y + 7 * u, w - 14 * u, h - 14 * u, 11 * u); ctx.stroke();
-  for (const [sx, sy] of [[x + 16 * u, y + 16 * u], [x + w - 16 * u, y + 16 * u], [x + 16 * u, y + h - 16 * u], [x + w - 16 * u, y + h - 16 * u]]) { ctx.fillStyle = '#6A4A18'; ctx.beginPath(); ctx.arc(sx, sy, 4 * u, 0, 7); ctx.fill(); }
-  text(label, x + w / 2, y + h * .42, 40 * u, { color: '#3A2608' }); text(sub, x + w / 2, y + h * .76, 21 * u, { face: 'fellit', color: 'rgba(58,38,8,.8)' });
-  ctx.restore(); return { x, y, w, h };
+  if (st.ready !== false) { const pulse = .5 + .5 * Math.sin(T * 3); glow(x + W2 / 2, y + H2 / 2, W2 * (.7 + .1 * pulse + .2 * hv), '#FFD27A', (.18 + .14 * pulse + .25 * hv + .6 * (st.flash || 0)) * on); }
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = (18 - 10 * pr) * u; ctx.shadowOffsetY = (6 - 4 * pr) * u;
+  const g = ctx.createLinearGradient(x, y, x, y + H2); g.addColorStop(0, mix('#E8C878', '#FFE6A0', hv * .6)); g.addColorStop(.5, '#B8903E'); g.addColorStop(1, '#8A6626');
+  ctx.globalAlpha = on * dim; ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, W2, H2, 16 * u); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#5A3E14'; ctx.lineWidth = 3 * u; ctx.stroke(); ctx.strokeStyle = 'rgba(255,240,200,.5)'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.roundRect(x + 7 * u, y + 7 * u, W2 - 14 * u, H2 - 14 * u, 11 * u); ctx.stroke();
+  for (const [sx, sy] of [[x + 16 * u, y + 16 * u], [x + W2 - 16 * u, y + 16 * u], [x + 16 * u, y + H2 - 16 * u], [x + W2 - 16 * u, y + H2 - 16 * u]]) { ctx.fillStyle = '#6A4A18'; ctx.beginPath(); ctx.arc(sx, sy, 4 * u, 0, 7); ctx.fill(); }
+  text(label + '  ➜', x + W2 / 2, y + H2 * .42, 40 * u * k, { color: '#3A2608' }); text(sub, x + W2 / 2, y + H2 * .76, 21 * u * k, { face: 'fellit', color: 'rgba(58,38,8,.85)' });
+  ctx.restore(); return { x: x0, y: y0, w, h };
 }
 function typewriter(t) {
   TW ||= makeTypewriter();
@@ -63,12 +66,12 @@ function button(label, cls, onClick) { const b = document.createElement('button'
 function place(b, x, y, w, h) { b.style.left = x - w / 2 + 'px'; b.style.top = y - h / 2 + 'px'; b.style.width = w + 'px'; b.style.height = h + 'px'; }
 
 export const director = {
-  phase: 'house', t0: 0, now: 0, hover: 0,
+  phase: 'house', t0: 0, now: 0, hover: 0, plHover: 0, plPress: 0,
   async init() {
     setCam(framings.house()); TW = makeTypewriter();
     this.lanternBtn = button('Light the lantern and begin', 'hit', () => { if (this.phase === 'house') { this.go('intro'); this.onStart?.(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.skipIntro(); } });
     this.lanternBtn.addEventListener('pointerenter', () => (this.hoverT = 1)); this.lanternBtn.addEventListener('pointerleave', () => (this.hoverT = 0));
-    this.skipBtn = button('Skip intro', 'ink', () => this.skipIntro());
+    this.skipBtn = button('Skip intro', 'ink top', () => this.skipIntro());
     addEventListener('keydown', (e) => { if (this.phase === 'house' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.lanternBtn.click(); } });
     // choosing the envelope
     this.envBtn = {};
@@ -77,12 +80,14 @@ export const director = {
     // typing: a hidden field takes the keys; tapping the typewriter focuses it
     this.field = inputField((v) => this.typed(v), (e) => this.key(e));
     this.paperBtn = button('Type your letter', 'hit', () => this.field.focus());
-    this.sendBtn = button('Send it off', 'hit', () => this.next());
-    this.winBtn = button('Open the window', 'hit', () => this.toggleWindow());
+    this.sendBtn = button('Send it off', 'hit top', () => { const ok = this.stepReady(); if (ok) this.plFlash = this.now; else this.plNudge = this.now; this.next(); });
+    this.sendBtn.addEventListener('pointerenter', () => (this.plHoverT = 1)); this.sendBtn.addEventListener('pointerleave', () => { this.plHoverT = 0; this.plPressT = 0; });
+    this.sendBtn.addEventListener('pointerdown', () => (this.plPressT = 1)); this.sendBtn.addEventListener('pointerup', () => (this.plPressT = 0));
+    this.winBtn = button('Open the window', 'hit obj', () => this.toggleWindow());
     this.endBtns = [0, 1, 2, 3].map((i) => { const b = button('', 'hit', () => { const r = this.endRects?.[i]; if (r) this.endAction(r.id); }); b.addEventListener('pointerenter', () => (this.endHover = this.endRects?.[i]?.id)); b.addEventListener('pointerleave', () => (this.endHover = null)); return b; });
     this.openBtn = button('Open the letter', 'hit', () => { if (this.envRect && this.openT0 == null) { this.openT0 = this.now; this.onOpen?.(); } });
-    this.candleBtn = CANDLES.map((c, i) => button('Blow out the candle', 'hit', () => this.toggleCandle(i)));
-    this.treeBtn = button('Light up the tree', 'hit', () => this.tapTree());
+    this.candleBtn = CANDLES.map((c, i) => button('Blow out the candle', 'hit obj', () => this.toggleCandle(i)));
+    this.treeBtn = button('Light up the tree', 'hit obj', () => this.tapTree());
     const vv = window.visualViewport; this.maxH = innerHeight;
     const kb = () => { this.maxH = Math.max(this.maxH, innerHeight); stage.kb = !!vv && matchMedia('(pointer: coarse)').matches && vv.height < this.maxH * .75; };
     vv?.addEventListener('resize', kb); addEventListener('resize', kb);
@@ -104,6 +109,7 @@ export const director = {
     if (letter.step === 'to' || letter.step === 'from') { e.preventDefault(); this.next(); }
     else if (letter.step === 'body' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.next(); }
   },
+  stepReady() { return letter.step === 'to' ? !!letter.toName.trim() : letter.step === 'body' ? !!letter.body.trim() : letter.step === 'from' ? !!letter.fromName.trim() : false; },
   next() { // move the letter on: name -> body -> signature -> send
     if (this.phase !== 'type') return;
     if (letter.step === 'to') { if (!letter.toName.trim()) return this.field.focus(); letter.toName = letter.toName.trim(); letter.step = 'body'; this.field.value = letter.body; this.field.maxLength = MAX_BODY; }
@@ -128,7 +134,7 @@ export const director = {
     const c0 = stage.cv.getBoundingClientRect(), kk = c0.width / stage.W;
     this.endBtns.forEach((b, i) => { const r = this.endRects?.[i]; b.hidden = !r; if (r) { place(b, c0.left + r.x * kk, c0.top + r.y * kk, r.w * kk, r.h * kk); b.setAttribute('aria-label', this.endItems()[i]?.label || ''); } });
     this.openBtn.hidden = !this.envRect; if (this.envRect) { const p = toScreen(this.envRect.x, this.envRect.y); place(this.openBtn, p.x, p.y, this.envRect.w * 1.3 * p.s, this.envRect.w * .9 * p.s); }
-    const r = this.plaqueRect; this.sendBtn.hidden = !r; if (r) { const c = stage.cv.getBoundingClientRect(), k = c.width / stage.W; place(this.sendBtn, c.left + (r.x + r.w / 2) * k, c.top + (r.y + r.h / 2) * k, r.w * k, r.h * k); this.sendBtn.setAttribute('aria-label', letter.step === 'to' ? 'Next' : 'Send it off'); }
+    const r = this.plaqueRect; this.sendBtn.hidden = !r; if (r) { const c = stage.cv.getBoundingClientRect(), k = c.width / stage.W; place(this.sendBtn, c.left + (r.x + r.w / 2) * k, c.top + (r.y + r.h / 2) * k, Math.max(r.w * k, 140), Math.max(r.h * k, 56)); this.sendBtn.setAttribute('aria-label', { to: 'Next', body: 'Sign the letter', from: 'Send it off' }[letter.step] || 'Send it off'); }
   },
   room: { open: 0, openTo: 0, candles: [1, 1, 1], lit: [1, 1, 1], snuffed: [], mode: 0, burst: undefined },
   roomState(T) { const r = this.room; r.open += (r.openTo - r.open) * .04; for (let i = 0; i < 3; i++) r.candles[i] += (r.lit[i] - r.candles[i]) * (r.lit[i] ? .08 : .35);
@@ -320,8 +326,16 @@ export const director = {
     }
     if (this.phase === 'pick' && pl > 1) { this.go('type'); }
     if (this.phase === 'type') {
-      const left = letter.step === 'body' ? `${MAX_BODY - letter.body.length} letters left` : letter.step === 'to' ? 'first, their name' : 'then press Enter';
-      this.plaqueRect = plaque(T, letter.step === 'from' ? 'Send it off' : letter.step === 'to' ? 'Next' : 'Send it off', left, eo(seg(pl, .3, 1)));
+      // the plate says what it will do next; it glows when it can, and reads dim with a reason when it cannot
+      const ready = this.stepReady(), nudge = this.plNudge != null && T - this.plNudge < 1.6, coarse = matchMedia('(pointer: coarse)').matches;
+      const label = { to: 'Next', body: 'Sign it', from: 'Send it off' }[letter.step] || 'Send it off';
+      const sub = nudge ? { to: 'type their name first', body: 'write a few words first', from: 'sign your name first' }[letter.step]
+        : letter.step === 'body' ? `${MAX_BODY - letter.body.length} letters left${coarse ? '' : ' · Ctrl+Enter'}` : coarse ? 'tap when ready' : 'or press Enter';
+      this.plHover += ((this.plHoverT || 0) - (this.plHover || 0)) * .25; this.plPress += ((this.plPressT || 0) - (this.plPress || 0)) * .4;
+      const shake = nudge ? Math.sin((T - this.plNudge) * 40) * (1 - (T - this.plNudge) / 1.6) * 6 : 0;
+      ctx.save(); ctx.translate(shake, 0);
+      this.plaqueRect = plaque(T, label, sub || '', eo(seg(pl, .3, 1)), { hover: this.plHover, press: this.plPress, ready, flash: this.plFlash != null ? Math.max(0, 1 - (T - this.plFlash) * 2) : 0 });
+      ctx.restore();
     } else this.plaqueRect = null;
     this.hints(T, pl); if (this.phase === 'choose' || this.phase === 'intro') this.dissolve(T);
     return { vig: .26, bloom: .42 };

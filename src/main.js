@@ -40,7 +40,7 @@ else if (!params.has('still')) { director.frame(0); director.seek('intro', 0); d
 document.getElementById('loading').style.opacity = 0;
 
 let last = performance.now(), T = 0, bellR = null, bellHover = false;
-const bellBtn = document.createElement('button'); bellBtn.type = 'button'; bellBtn.className = 'hit'; document.getElementById('ui').append(bellBtn);
+const bellBtn = document.createElement('button'); bellBtn.type = 'button'; bellBtn.className = 'hit top'; document.getElementById('ui').append(bellBtn);
 const bellLabel = () => bellBtn.setAttribute('aria-label', audio.muted ? 'Turn sound on' : 'Turn sound off'); bellLabel();
 bellBtn.addEventListener('click', () => { audio.start(); audio.mute(!audio.muted); bellLabel(); if (!audio.muted) audio.chime(); });
 bellBtn.addEventListener('pointerenter', () => (bellHover = true)); bellBtn.addEventListener('pointerleave', () => (bellHover = false));
