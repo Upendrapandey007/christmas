@@ -31,8 +31,10 @@ const T_PUSH = 1.4, T_OPEN = [2.4, 3.8], T_SWAP = 7.0, T_DESK = 11.6;
 const eis = (p) => 1 - Math.cos(p * Math.PI / 2), eos = (p) => Math.sin(p * Math.PI / 2);
 
 let TW = null;
-const ENV = { santa: { x: 1050, y: 1405 }, friend: { x: 1350, y: 1405 }, rest: { x: 1470, y: 1452 } };
-const PROMPT = 'Who is this letter for?';
+const ENV = { santa: { x: 1050, y: 1405 }, friend: { x: 1350, y: 1405 }, rest: { x: 1470, y: 1452 }, w: 270 };
+// on wide screens the envelopes stand either side of the typewriter, clear of the hint ribbon; on phones they sit in front of it
+const placeEnv = () => { const P = stage.portrait; ENV.w = P ? 270 : 340; Object.assign(ENV.santa, P ? { x: 1050, y: 1405 } : { x: 750, y: 1300 }); Object.assign(ENV.friend, P ? { x: 1350, y: 1405 } : { x: 1650, y: 1300 }); };
+const PROMPT = 'Who is it for?';
 let sheetKey = '';
 function updateSheet(T, prompt) {
   const k = JSON.stringify([letter, prompt]); if (k === sheetKey) return; sheetKey = k;
@@ -116,7 +118,7 @@ export const director = {
     const house = this.phase === 'house';
     this.lanternBtn.hidden = !house; if (house) { const p = toScreen(LHEAD.x, LHEAD.y, 1.25); place(this.lanternBtn, p.x, p.y, Math.max(90, 200 * LS * p.s), Math.max(110, 260 * LS * p.s)); }
     const lt = T - this.t0; this.skipBtn.hidden = !(this.phase === 'intro' && lt > 1 && lt < T_DESK - 1.5);
-    for (const kind of ['santa', 'friend']) { const b = this.envBtn[kind]; b.hidden = this.phase !== 'choose'; if (!b.hidden) { const p = toScreen(ENV[kind].x, ENV[kind].y); place(b, p.x, p.y, 280 * p.s, 200 * p.s); } }
+    for (const kind of ['santa', 'friend']) { const b = this.envBtn[kind]; b.hidden = this.phase !== 'choose'; if (!b.hidden) { const p = toScreen(ENV[kind].x, ENV[kind].y); const k = ENV.w / 270; place(b, p.x, p.y, 280 * k * p.s, 200 * k * p.s); } }
     this.paperBtn.hidden = this.phase !== 'type'; if (!this.paperBtn.hidden) { const p = toScreen(TYPE_AT.x, TYPE_AT.y - 150); place(this.paperBtn, p.x, p.y, 560 * p.s, 600 * p.s); }
     const inRoom = ['choose', 'type'].includes(this.phase) || (this.phase === 'intro' && lt > T_SWAP + 1);
     const putW = (b, x, y, w, h) => { const p = toScreen(x, y); b.hidden = !inRoom; if (inRoom) place(b, p.x, p.y, w * p.s, h * p.s); };
@@ -221,7 +223,7 @@ export const director = {
   },
   get tw() { return TW; },
   frame(T, dt = 0) {
-    this.now = T; const lt = T - this.t0;
+    this.now = T; placeEnv(); const lt = T - this.t0;
     if (this.phase === 'house' || (this.phase === 'intro' && lt < T_SWAP)) {
       const it = this.phase === 'intro' ? lt : -1;
       const B = framings.house(); cam.base = B; cam.sway = it < 0 ? 1 : 1 - seg(it, T_PUSH, T_SWAP);
@@ -295,8 +297,8 @@ export const director = {
       const inA = eo(seg(this.phase === 'choose' ? pl : 9, .2, 1.1));
       for (const kind of ['santa', 'friend']) {
         const e = ENV[kind], chosen = letter.to === kind && this.phase !== 'choose', p = this.phase === 'pick' ? eio(seg(pl, 0, .9)) : this.phase === 'type' ? 1 : 0;
-        let x = e.x, y = e.y + (1 - inA) * 260, w = 270, r = kind === 'santa' ? -.06 : .05, lift = this.phase === 'choose' ? (this.hov === kind ? 1 : 0) : 0, a = 1;
-        if (chosen) { x = e.x + (ENV.rest.x - e.x) * p; y = e.y + (ENV.rest.y - e.y) * p - Math.sin(p * Math.PI) * 60; w = 270 - 100 * p; r = r + (.2 - r) * p; }
+        let x = e.x, y = e.y + (1 - inA) * 260, w = ENV.w, r = kind === 'santa' ? -.06 : .05, lift = this.phase === 'choose' ? (this.hov === kind ? 1 : 0) : 0, a = 1;
+        if (chosen) { x = e.x + (ENV.rest.x - e.x) * p; y = e.y + (ENV.rest.y - e.y) * p - Math.sin(p * Math.PI) * 60; w = ENV.w - (ENV.w - 170) * p; r = r + (.2 - r) * p; }
         else if (p > 0) { y += p * 420; a = 1 - p; }
         if (a <= 0) continue; ctx.save(); ctx.globalAlpha = a;
         envelopeFront(x, y, w, r, kind, { lift: this._lift?.[kind] || 0, glow: this._lift?.[kind] || 0 }); ctx.restore();

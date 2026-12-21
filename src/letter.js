@@ -1,9 +1,9 @@
 // The letter itself: what the visitor types, how it is laid out on the sheet, and the hidden field that
 // collects keystrokes (so phone keyboards, autocorrect, paste and backspace all work).
-export const MAX_BODY = 600, MAX_NAME = 24, COLS = 28;
+export const MAX_BODY = 600, MAX_NAME = 24, COLS = 20;
 export const letter = { to: 'santa', toName: '', fromName: '', body: '', step: 'to' };
 
-const LH = 80, X0 = 56, Y0 = 130, CW = 32.4;
+const LH = 108, X0 = 60, Y0 = 160, CW = 44.9; // 72px Special Elite: 20 columns across the sheet
 /** word-wrap text to COLS columns, keeping the visitor's own line breaks */
 export function wrap(s, cols = COLS) {
   const out = [];
@@ -34,16 +34,16 @@ export function drawSheet(g, PW, PH, L = letter, prompt) {
   g.fillStyle = '#F3EAD2'; g.fillRect(0, 0, PW, PH);
   let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(150,120,80,${r() * .05})`; g.fillRect(r() * PW, r() * PH, 3 + r() * 60, 2 + r() * 5); }
-  const { lines, row, col } = layout(L);
-  g.font = '52px Elite'; g.textBaseline = 'alphabetic';
+  const { lines, row, col } = layout(L), big = L.step === 'choose', F = big ? 1.4 : 1; // the opening question is short, so it is typed larger
+  g.font = `${72 * F}px Elite`; g.textBaseline = 'alphabetic';
   lines.forEach((ln, i) => { // ink varies a little per letter, like a real ribbon
-    for (let k = 0; k < ln.length; k++) { const v = Math.sin(i * 31 + k * 7.7) * .5 + .5; g.fillStyle = `rgba(${34 + v * 10},${26 + v * 6},${24},${.82 + v * .18})`; g.fillText(ln[k], X0 + k * CW, Y0 + i * LH + (v - .5) * 2.4); }
+    for (let k = 0; k < ln.length; k++) { const v = Math.sin(i * 31 + k * 7.7) * .5 + .5; g.fillStyle = `rgba(${34 + v * 10},${26 + v * 6},${24},${.82 + v * .18})`; g.fillText(ln[k], X0 + k * CW * F, Y0 * F + i * LH + (v - .5) * 2.4); }
   });
   // where the next letter lands
-  const cx = X0 + col * CW, cy = Y0 + row * LH;
-  if (L.step !== 'done') { g.fillStyle = 'rgba(160,40,30,.55)'; g.fillRect(cx, cy + 12, CW - 4, 6); }
-  if (prompt) { g.font = '40px FellIt'; g.fillStyle = 'rgba(90,60,40,.6)'; g.fillText(prompt, X0, cy + LH + 4); }
-  return { bottom: cy + LH * 1.6, col };
+  const cx = X0 + col * CW * F, cy = Y0 * F + row * LH;
+  if (L.step !== 'done') { g.fillStyle = 'rgba(160,40,30,.55)'; g.fillRect(cx, cy + 16, CW * F - 6, 8); }
+  if (prompt) { g.font = '54px FellIt'; g.fillStyle = 'rgba(90,60,40,.6)'; g.fillText(prompt, X0, cy + LH + 4); }
+  return { bottom: cy + LH * (L.step === 'done' ? 3.4 : 1.6), col };
 }
 
 // ---------- the hidden field ----------

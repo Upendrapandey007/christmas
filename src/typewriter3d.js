@@ -67,7 +67,7 @@ export function makeTypewriter() {
   const lever = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.95, .16, 0), new THREE.Vector3(-1.1, .22, .05), new THREE.Vector3(-1.3, .2, .12)]), 12, .02, 8), toon(SILVER, { tex: false }), carriage, .005);
   // paper: a canvas texture we can type onto, bent around the front of the platen
   // the paper is a long sheet; the visible part above the platen scrolls up as lines are typed
-  const PW = 1024, PH = 3200, VIS = 911; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
+  const PW = 1024, PH = 4600, VIS = 911; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const pg = pc.getContext('2d');
   const paperTex = new THREE.CanvasTexture(pc); paperTex.colorSpace = THREE.SRGBColorSpace; paperTex.repeat.set(1, VIS / PH);
   const pgeo = new THREE.PlaneGeometry(1.18, 1.05); pgeo.translate(0, .52, 0);
   const paper = add(pgeo, new THREE.MeshBasicMaterial({ map: paperTex, color: 0xe8dcc4, side: THREE.DoubleSide }), carriage, .004); paper.position.set(0, .1, -.06); paper.rotation.x = -.18;
