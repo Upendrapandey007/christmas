@@ -15,7 +15,7 @@ await director.init(params);
 // painted layers baked at build time: wait for the opening scenes, let the rest arrive in the background
 if (!params.has('bake') && !params.has('fresh')) { try { const m = await (await fetch('./layers/manifest.json')).json(); await useBaked(m, './layers/', (k) => /^(house|room)\//.test(k) || (location.hash.includes('letter=') && k.startsWith('friend/'))); } catch {} }
 if (params.has('bake')) { // build step: paint every layer and hand them over as images
-  const { warmFlight } = await import('./scenes/flight.js'), { warmWorkshop } = await import('./scenes/workshop.js'), { warmFriend } = await import('./scenes/friend.js'), { drawRoom } = await import('./scenes/room.js');
+  const { warmFlight } = await import('./scenes/flight.js'), { warmWorkshop } = await import('./scenes/workshop.js'), { warmFriend } = await import('./scenes/friend.js'), { drawRoom } = await import('./scenes/room3d.js');
   director.frame(0); director.seek('intro', 0); director.t0 = -9.6; director.frame(0); drawRoom(0, { candles: 1, lights: 1, open: 1 });
   for (const g of [warmFlight('santa'), warmFlight('friend'), warmWorkshop(), warmFriend()]) for (const _ of g);
   const out = {}; for (const { key, L } of bakedKeys()) { if (key.startsWith('frost/')) continue; out[key] = { url: L.c.toDataURL('image/webp', .86), meta: L.meta ?? null }; }

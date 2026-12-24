@@ -4,8 +4,7 @@ import { ctx, setCtx, clamp, seg, sio, eo, eio } from './engine/core.js';
 import { layer, dab, R, ramp, kuw, rgba, mix } from './engine/paint.js';
 
 import { drawHouse, drawCTA, drawTitle, WIN, LHEAD, LS } from './scenes/house.js';
-import { drawRoom, TYPE_AT, ROOM_WIN, CANDLES, TREE, WINDOW_HIT } from './scenes/room.js';
-import { makeTypewriter } from './typewriter3d.js';
+import { drawRoom, TYPE_AT, ROOM_WIN, CANDLES, TREE, WINDOW_HIT, toScreen3, getTW } from './scenes/room3d.js';
 import { letter, drawSheet, inputField, MAX_BODY, MAX_NAME } from './letter.js';
 import { envelopeFront } from './scenes/envelope.js';
 import { text, ink, glow, line } from './engine/draw.js';
@@ -19,12 +18,14 @@ const P = () => stage.portrait;
 const framings = {
   house: () => (P() ? (() => { const vw = clamp(2500 * stage.W / stage.H, 1180, 1480); return { cx: 1790, cy: Math.min(1400, 2200 - vw * stage.H / stage.W / 2), vw }; })() : { cx: 1800, cy: 1160, vw: 2900 }),
   window: () => (P() ? { cx: WIN.x, cy: WIN.y, vw: 300 } : { cx: WIN.x, cy: WIN.y, vw: 520 }),
-  roomWin: () => (P() ? { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 560 } : { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 1500 }),
-  room: () => (P() ? { cx: 1200, cy: 900, vw: 1120 } : { cx: 1200, cy: 700, vw: 2500 }),
-  desk: () => (P() ? { cx: 1200, cy: 1010, vw: 860 } : { cx: 1200, cy: 900, vw: 2250 }),
-  choose: () => (P() ? { cx: 1200, cy: 1060, vw: 860 } : { cx: 1200, cy: 1020, vw: 2250 }),
-  fold: () => (P() ? { cx: 1200, cy: 660, vw: 760 } : { cx: 1200, cy: 700, vw: 1900 }),
-  type: () => (stage.kb ? { cx: 1200, cy: 900, vw: 560 } : P() ? { cx: 1200, cy: 960, vw: 660 } : { cx: 1200, cy: 900, vw: 2250 }),
+  // tl = how far the 3D room camera looks down: level at the window, high over the desk to see the keys
+  roomWin: () => (P() ? { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 560, tl: .04 } : { cx: ROOM_WIN.x, cy: ROOM_WIN.y + 60, vw: 1500, tl: .04 }),
+  room: () => (P() ? { cx: 1200, cy: 900, vw: 1120, tl: .14 } : { cx: 1200, cy: 700, vw: 2500, tl: .12 }),
+  // the desk shots keep the whole window, both candles and the envelopes in view whatever the screen's shape
+  desk: () => (P() ? { cx: 1200, cy: 880, vw: Math.max(1000, 2000 * stage.W / stage.H), tl: .42 } : { cx: 1200, cy: 800, vw: Math.max(2750, 1600 * stage.W / stage.H), tl: .4 }),
+  choose: () => (P() ? { cx: 1200, cy: 900, vw: Math.max(1000, 2000 * stage.W / stage.H), tl: .42 } : { cx: 1200, cy: 830, vw: Math.max(2750, 1600 * stage.W / stage.H), tl: .4 }),
+  fold: () => (P() ? { cx: 1200, cy: 660, vw: 760, tl: .35 } : { cx: 1200, cy: 700, vw: 1900, tl: .32 }),
+  type: () => (stage.kb ? { cx: 1200, cy: 900, vw: 560, tl: .55 } : P() ? { cx: 1200, cy: 960, vw: 660, tl: .55 } : { cx: 1200, cy: 900, vw: 2250, tl: .5 }),
 };
 // intro timeline (seconds after the lantern is tapped)
 const T_PUSH = 1.4, T_OPEN = [2.4, 3.8], T_SWAP = 7.0, T_DESK = 11.6;
@@ -54,11 +55,7 @@ function plaque(T, label, sub, on, st = {}) { // brass plate in the top-right co
   text(label + '  ➜', x + W2 / 2, y + H2 * .42, 40 * u * k, { color: '#3A2608' }); text(sub, x + W2 / 2, y + H2 * .76, 21 * u * k, { face: 'fellit', color: 'rgba(58,38,8,.85)' });
   ctx.restore(); return { x: x0, y: y0, w, h };
 }
-function typewriter(t) {
-  TW ||= makeTypewriter();
-  const p = toStage(TYPE_AT.x, TYPE_AT.y); TW.size(stage.W, stage.H); TW.view(p.x, p.y, TYPE_AT.w * p.s);
-  const c = TW.render(t); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(kuw(c, 1.2), 0, 0); ctx.restore();
-}
+function typewriter(t) { TW ||= getTW(); TW.update(t); } // the room renders it, in the same 3D scene
 
 // ---------- real buttons laid over painted things ----------
 const ui = document.getElementById('ui');
@@ -68,7 +65,7 @@ function place(b, x, y, w, h) { b.style.left = x - w / 2 + 'px'; b.style.top = y
 export const director = {
   phase: 'house', t0: 0, now: 0, hover: 0, plHover: 0, plPress: 0,
   async init() {
-    setCam(framings.house()); TW = makeTypewriter();
+    setCam(framings.house()); TW = getTW();
     this.lanternBtn = button('Light the lantern and begin', 'hit', () => { if (this.phase === 'house') { this.go('intro'); this.onStart?.(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.skipIntro(); } });
     this.lanternBtn.addEventListener('pointerenter', () => (this.hoverT = 1)); this.lanternBtn.addEventListener('pointerleave', () => (this.hoverT = 0));
     this.skipBtn = button('Skip intro', 'ink top', () => this.skipIntro());
@@ -127,10 +124,10 @@ export const director = {
     for (const kind of ['santa', 'friend']) { const b = this.envBtn[kind]; b.hidden = this.phase !== 'choose'; if (!b.hidden) { const p = toScreen(ENV[kind].x, ENV[kind].y); const k = ENV.w / 270; place(b, p.x, p.y, 280 * k * p.s, 200 * k * p.s); } }
     this.paperBtn.hidden = this.phase !== 'type'; if (!this.paperBtn.hidden) { const p = toScreen(TYPE_AT.x, TYPE_AT.y - 150); place(this.paperBtn, p.x, p.y, 560 * p.s, 600 * p.s); }
     const inRoom = ['choose', 'type'].includes(this.phase) || (this.phase === 'intro' && lt > T_SWAP + 1);
-    const putW = (b, x, y, w, h) => { const p = toScreen(x, y); b.hidden = !inRoom; if (inRoom) place(b, p.x, p.y, w * p.s, h * p.s); };
-    putW(this.winBtn, WINDOW_HIT.x, WINDOW_HIT.y - 60, WINDOW_HIT.w * .9, WINDOW_HIT.h * .7); this.winBtn.setAttribute('aria-label', this.room.openTo ? 'Close the window' : 'Open the window');
-    CANDLES.forEach(([x, y, sc], i) => { putW(this.candleBtn[i], x, y - 20, 110 * sc, 150 * sc); this.candleBtn[i].setAttribute('aria-label', this.room.lit[i] ? 'Blow out the candle' : 'Light the candle'); });
-    putW(this.treeBtn, TREE.x, TREE.y, TREE.w * .8, TREE.h * .8);
+    const putW = (b, x, y, w, h, z = 0) => { const p = toScreen3(x, y, z); b.hidden = !inRoom; if (inRoom) place(b, p.x, p.y, w * p.s, h * p.s); };
+    putW(this.winBtn, WINDOW_HIT.x, WINDOW_HIT.y - 60, WINDOW_HIT.w * .9, WINDOW_HIT.h * .7, WINDOW_HIT.z); this.winBtn.setAttribute('aria-label', this.room.openTo ? 'Close the window' : 'Open the window');
+    CANDLES.forEach(([x, y, sc, z], i) => { putW(this.candleBtn[i], x, y - 20, 110 * sc, 150 * sc, z); this.candleBtn[i].setAttribute('aria-label', this.room.lit[i] ? 'Blow out the candle' : 'Light the candle'); });
+    putW(this.treeBtn, TREE.x, TREE.y, TREE.w * .8, TREE.h * .8, TREE.z);
     const c0 = stage.cv.getBoundingClientRect(), kk = c0.width / stage.W;
     this.endBtns.forEach((b, i) => { const r = this.endRects?.[i]; b.hidden = !r; if (r) { place(b, c0.left + r.x * kk, c0.top + r.y * kk, r.w * kk, r.h * kk); b.setAttribute('aria-label', this.endItems()[i]?.label || ''); } });
     this.openBtn.hidden = !this.envRect; if (this.envRect) { const p = toScreen(this.envRect.x, this.envRect.y); place(this.openBtn, p.x, p.y, this.envRect.w * 1.3 * p.s, this.envRect.w * .9 * p.s); }

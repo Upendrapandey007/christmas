@@ -24,11 +24,12 @@ export function initStage(cv) {
 // `base` is the scene's resting framing; layers with depth k < 1 move and zoom less than the camera (parallax).
 export const cam = { base: { cx: 0, cy: 0, vw: 1000 }, cur: { cx: 0, cy: 0, vw: 1000 }, sway: 1, t: 0 };
 export function setCam(base, cur = base) { cam.base = { ...base }; cam.cur = { ...cur }; }
-export const mixView = (a, b, t) => ({ cx: lerp(a.cx, b.cx, t), cy: lerp(a.cy, b.cy, t), vw: a.vw * Math.pow(b.vw / a.vw, t) });
-function view(k) {
+// tl: how far the 3D room camera looks down onto the scene (radians), carried along with the framing
+export const mixView = (a, b, t) => ({ cx: lerp(a.cx, b.cx, t), cy: lerp(a.cy, b.cy, t), vw: a.vw * Math.pow(b.vw / a.vw, t), tl: lerp(a.tl || 0, b.tl || 0, t) });
+export function view(k = 1) {
   const B = cam.base, C = cam.cur, s = cam.sway * (C.vw / 1000);
   const hx = Math.sin(cam.t * .37) * 3 * s, hy = Math.cos(cam.t * .29) * 2.2 * s;
-  return { cx: B.cx + (C.cx - B.cx) * k + hx * k, cy: B.cy + (C.cy - B.cy) * k + hy * k, vw: B.vw * Math.pow(C.vw / B.vw, k) };
+  return { cx: B.cx + (C.cx - B.cx) * k + hx * k, cy: B.cy + (C.cy - B.cy) * k + hy * k, vw: B.vw * Math.pow(C.vw / B.vw, k), tl: C.tl || 0 };
 }
 /** set the canvas transform for a layer at depth k (1 = moves with the camera) */
 export function apply(k = 1) {

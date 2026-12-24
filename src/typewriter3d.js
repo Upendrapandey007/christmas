@@ -26,11 +26,13 @@ function keyTex(ch) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.center.set(.5, .5); t.rotation = Math.PI / 2; t.repeat.set(1, -1); return t;
 }
 
-export function makeTypewriter() {
-  const canvas = document.createElement('canvas'); let W = 2, H = 2;
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
-  renderer.setClearColor(0, 0); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene();
+/** opt.scene: build the machine inside another scene (the 3D room), which renders and lights it */
+export function makeTypewriter(opt = {}) {
+  const shared = !!opt.scene; let W = 2, H = 2;
+  const canvas = shared ? null : document.createElement('canvas');
+  const renderer = shared ? null : new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+  if (renderer) { renderer.setClearColor(0, 0); renderer.outputColorSpace = THREE.SRGBColorSpace; }
+  const scene = shared ? new THREE.Group() : new THREE.Scene(); if (shared) opt.scene.add(scene);
   const cam = new THREE.PerspectiveCamera(20, 1, .1, 80);
   const add = (geo, mat, parent = scene, ow = .012) => { const m = new THREE.Mesh(geo, mat); parent.add(m); if (ow) { const o = new THREE.Mesh(geo, outline(ow)); m.add(o); } return m; };
 
@@ -84,33 +86,35 @@ export function makeTypewriter() {
   keys[' '] = { g: space, y: .2, t: -9 };
 
   // light: warm candles left and right, cool window rim from behind, low warm ambient
+  if (!shared) {
   scene.add(new THREE.AmbientLight(0xffe2c0, .9));
   const l1 = new THREE.PointLight(0xffb060, 9, 0, 1.4); l1.position.set(-2.4, 1.6, 1.0); scene.add(l1);
   const l2 = new THREE.PointLight(0xffc070, 6, 0, 1.4); l2.position.set(2.2, 1.3, .6); scene.add(l2);
   const rim = new THREE.DirectionalLight(0x9db4ff, 1.4); rim.position.set(0, 2, -3); scene.add(rim);
   const key = new THREE.DirectionalLight(0xfff0d8, 1.7); key.position.set(-.6, 3, 2.5); scene.add(key);
+  }
 
   let col = 0, colS = 0, scroll = 0, scrollS = 0, hidden = false;
   const api = {
-    canvas, keys, carriage, PW, PH, VIS, paperCanvas: pc,
+    canvas, keys, carriage, group: scene, paper3d: paper, PW, PH, VIS, paperCanvas: pc,
     /** redraw the sheet: fn(ctx2d) paints the full PW x PH page; `bottom` = y (px on the sheet) to keep just above the platen; `c` = carriage column */
     paper(fn, bottom, c) { fn(pg); paperTex.needsUpdate = true; scroll = Math.max(0, Math.min(PH - VIS, bottom - VIS + 80)); col = c; },
     hit(ch, t) { const k = keys[(ch || ' ').toUpperCase()] || keys[' ']; if (k) k.t = t; },
     get scroll() { return scrollS; },
     settle() { scrollS = scroll; colS = col; },
     showPaper(v) { hidden = !v; paper.visible = v; },
-    size(w, h) { if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; },
-    view(px, py, pw, tilt = .55) { // centre of the machine at (px, py) in a W x H frame, about pw px wide
+    size(w, h) { if (shared) return; if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; },
+    view(px, py, pw, tilt = .55) { if (shared) return; // centre of the machine at (px, py) in a W x H frame, about pw px wide
       const visW = 2.15 / (pw / W), visH = visW * H / W, d = visH / 2 / Math.tan(cam.fov / 2 * Math.PI / 180);
       const up = new THREE.Vector3(0, Math.cos(tilt), -Math.sin(tilt)), right = new THREE.Vector3(1, 0, 0);
       const tgt = new THREE.Vector3(0, .3, 0).addScaledVector(up, (py - H / 2) / H * visH).addScaledVector(right, -(px - W / 2) / W * visW);
       cam.position.copy(tgt).add(new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt)).multiplyScalar(d)); cam.up.copy(up); cam.lookAt(tgt); cam.updateProjectionMatrix();
     },
-    render(t) {
+    render(t) { api.update(t); renderer.render(scene, cam); return canvas; },
+    update(t) {
       for (const k of Object.values(keys)) { const d = t - k.t, p = d >= 0 && d < .16 ? Math.sin(d / .16 * Math.PI) : 0; k.g.position.y = k.y - p * .04; }
       colS += (col - colS) * (col < colS - .1 ? .12 : .5); scrollS += (scroll - scrollS) * .25; carriage.position.x = (colS - .5) * -PAPER_W * .6;
       paperTex.offset.y = 1 - VIS / PH - scrollS / PH;
-      renderer.render(scene, cam); return canvas;
     },
   };
   return api;
